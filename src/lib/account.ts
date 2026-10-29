@@ -14,7 +14,7 @@ export interface Account {id:string;name:string;email:string;image?:string|null}
 export class SignedOut extends Error {constructor(){super('Signed out. Sign in again to sync.');}}
 
 const ACCOUNT_KEY='paipai-account',HINTS_KEY='paipai-hints',DAY=864e5;
-const apiBase=()=>isPhoneApp()?window.PaisaNative?.apiOrigin?.()||'https://paipai-web.vercel.app':'';
+export const apiBase=()=>isPhoneApp()?window.PaisaNative?.apiOrigin?.()||'https://paipai-web.vercel.app':'';
 const token=()=>isPhoneApp()?window.PaisaNative?.readAuth?.()||'':'';
 const local={
   get<T>(key:string,fallback:T):T{try{const v=localStorage.getItem(key);return v===null?fallback:JSON.parse(v);}catch{return fallback;}},

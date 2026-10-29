@@ -81,7 +81,7 @@ Made in India, for the way we pay.
 - Collects or shares required user data types: **Yes**. Encrypted in transit: **Yes**. Users can request deletion: **Yes**, in the app, on the web, and at https://getpaipai.vercel.app/delete-account.
 - Every type below is **collected, not shared**, and **optional** (the phone app works without an account). Purposes: **App functionality** and **Account management**.
   - Personal info: **Name**, **Email address**, **User IDs** (the Google account ID).
-  - Financial info: **Purchase history** and **Other financial info** (synced entries, budgets, account names, payees and UPI IDs).
+  - Financial info: **Purchase history** and **Other financial info** (synced entries, budgets, account names, payees and UPI IDs, and portfolio holdings).
 - Not collected: location, contacts, messages (SMS text is read on the device and never sent), photos, app activity, diagnostics, device or advertising IDs.
 - Community suggestions are optional: a keyed hash of the UPI ID with a category and tags, shown to others only as an aggregate of at least 5 people, so it is not sharing. Declare it under Other financial info, App functionality.
 

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Briefcase, ChartPie, ChevronLeft, ChevronRight, Footprints, FolderLock, LayoutDashboard, Lock, MessageSquareText, PiggyBank, Plus, ReceiptText, RefreshCw, Search, ShieldCheck, Tag, Target, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { Briefcase, ChartPie, Landmark, ChevronLeft, ChevronRight, Footprints, FolderLock, LayoutDashboard, Lock, MessageSquareText, PiggyBank, Plus, ReceiptText, RefreshCw, Search, ShieldCheck, Tag, Target, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { isPhoneApp } from '@/lib/client-data';
 import type { Ctx } from '../tracker';
 import { syncLine, type Cloud } from '../ui/account';
@@ -27,7 +27,7 @@ export type Section='overview'|'transactions'|'budgets'|'insights'|Page;
 type Item=[Section,string,LucideIcon];
 const NAV:[string,Item[]][]=[
   ['',[['overview','Overview',LayoutDashboard],['transactions','Transactions',ReceiptText],['budgets','Budgets',Target],['insights','Insights',ChartPie]]],
-  ['Money',[['people','People & splits',Users],['income','Income & business',Briefcase],['plan','Savings plan',PiggyBank],['categories','Categories',Tag],['habits','Habits & tasks',Footprints],['review','Bank SMS',MessageSquareText],['statement','Import statement',ReceiptText]]],
+  ['Money',[['people','People & splits',Users],['income','Income & business',Briefcase],['plan','Savings plan',PiggyBank],['portfolio','Portfolio',Landmark],['categories','Categories',Tag],['habits','Habits & tasks',Footprints],['review','Bank SMS',MessageSquareText],['statement','Import statement',ReceiptText]]],
   ['Settings',[['account','Account & sync',UserRound],['backup','Backup & export',FolderLock],['deleted','Recently deleted',Trash2],['privacy','Privacy',Lock]]],
 ];
 const TITLES:Record<Section,string>={overview:'Overview',transactions:'Transactions',budgets:'Budgets',insights:'Insights',...PAGE_TITLES,review:'Bank SMS',backup:'Backup & export'};

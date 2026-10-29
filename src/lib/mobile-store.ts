@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { parseMoney, peopleOf, postingsFor, type Category, type Transaction } from './ledger';
 import { statementMatches, statementRowSchema } from '../imports/statement';
 import { possibleDuplicates } from './duplicates';
+import { ASSET_KINDS, parseUnits, portfolioSchema, type Portfolio } from './portfolio';
 import { makeTransaction } from './validation';
 import { defaultCapture, fingerprint, type CaptureState } from '../capture/sms';
 
 export interface HistoryMonth {rows:number;first_date:string;last_date:string;recorded_paise:number;consumption_paise:number;groups:Record<string,number>;categories:Record<string,number>}
-export interface Snapshot {version?:1|2;personal?:PersonalState;imports?:{seen:string[]};capture?:CaptureState;transactions:Transaction[];categories:Category[];candidates:{transaction:Transaction;possibleMatch:string;reason:string}[];analysis:{months:Record<string,HistoryMonth>}}
+export interface Snapshot {version?:1|2;personal?:PersonalState;imports?:{seen:string[]};portfolio?:Portfolio;capture?:CaptureState;transactions:Transaction[];categories:Category[];candidates:{transaction:Transaction;possibleMatch:string;reason:string}[];analysis:{months:Record<string,HistoryMonth>}}
 
 const amountSchema=z.number().int().min(0).max(100_000_000_000);
 const dateSchema=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
@@ -23,7 +24,7 @@ const transactionSchema=z.object({
   lateNight:z.boolean(),fee:amountSchema,paidVia:z.string(),deleted:z.boolean().optional(),reviewReasons:z.array(z.string()),
 });
 export const extendedTransactionSchema=transactionSchema.extend({bankReference:z.string().max(120).optional(),keepSeparate:z.array(z.string().min(1).max(100)).max(50).optional(),updatedAt:z.number().int().min(0).optional(),item:z.string().max(120).optional(),location:z.string().max(80).optional(),tags:z.array(z.string().max(60)).max(12).optional(),scope:z.enum(['personal','business']).optional(),incomeStream:z.string().max(100).optional(),essential:z.boolean().optional(),captureId:z.string().regex(fingerprint).optional(),splitWith:z.array(z.string().min(1).max(40)).max(19).optional(),payeeId:z.string().min(1).max(200).optional()});
-export const snapshotSchema=z.object({version:z.union([z.literal(1),z.literal(2)]).optional(),personal:personalSchema.optional(),imports:z.object({seen:z.array(z.string().regex(fingerprint)).max(100000)}).optional(),
+export const snapshotSchema=z.object({version:z.union([z.literal(1),z.literal(2)]).optional(),personal:personalSchema.optional(),imports:z.object({seen:z.array(z.string().regex(fingerprint)).max(100000)}).optional(),portfolio:portfolioSchema.optional(),
   capture:z.object({since:dateSchema,seen:z.array(z.string().regex(fingerprint)).max(100000),accounts:z.record(z.string().regex(/^XX\d{3,4}$/),z.string().min(1).max(100))}).optional(),transactions:z.array(extendedTransactionSchema),
   categories:z.array(z.object({name:z.string().min(1),group:z.string().min(1),kind:z.enum(['expense','savings','income']),monthly_budget_paise:amountSchema,legacy_names:z.array(z.string())})),
   candidates:z.array(z.object({transaction:extendedTransactionSchema,possibleMatch:z.string(),reason:z.string()})),
@@ -131,6 +132,19 @@ export function applyLocalChange(current:Snapshot,input:unknown,now=Date.now()):
     const ids=z.object({ids:z.tuple([z.string(),z.string()])}).parse(input).ids,[a,b]=ids.map(id=>data.transactions.find(t=>t.id===id));
     if(!a||!b||a===b)throw new Error('Transaction not found.');
     for(const [t,other] of [[a,b],[b,a]]){t.keepSeparate=[...new Set([...(t.keepSeparate||[]),other.id])];t.updatedAt=now;}
+  }else if(action.startsWith('portfolio-')) {
+    // Funds by AMFI scheme code (valued with the day's NAV), other assets valued by you.
+    const p=data.portfolio??{funds:[],assets:[]};
+    if(action==='portfolio-fund'){
+      const r=z.object({code:z.string().regex(/^\d{1,8}$/),name:z.string().trim().min(1).max(200),units:z.string(),invested:z.string().default('')}).parse(input);
+      p.funds=[...p.funds.filter(f=>f.code!==r.code),{code:r.code,name:r.name,units:parseUnits(r.units),invested:r.invested.trim()?parseMoney(r.invested):0}];
+    }else if(action==='portfolio-fund-remove')p.funds=p.funds.filter(f=>f.code!==z.object({code:z.string()}).parse(input).code);
+    else if(action==='portfolio-asset'){
+      const r=z.object({id:z.string().min(1).max(60),name:z.string().trim().min(1).max(80),kind:z.enum(ASSET_KINDS),value:z.string(),asOf:dateSchema}).parse(input);
+      p.assets=[...p.assets.filter(a=>a.id!==r.id),{id:r.id,name:r.name,kind:r.kind,value:parseMoney(r.value),asOf:r.asOf}];
+    }else if(action==='portfolio-asset-remove')p.assets=p.assets.filter(a=>a.id!==z.object({id:z.string()}).parse(input).id);
+    else throw new Error('Unknown portfolio change.');
+    data.portfolio=portfolioSchema.parse(p);
   }else if(action.startsWith('capture-')) {
     // SMS handling is atomic: a failure anywhere leaves the clone, and the saved data, untouched.
     const cap:CaptureState=structuredClone(data.capture||defaultCapture()),seen=new Set(cap.seen);

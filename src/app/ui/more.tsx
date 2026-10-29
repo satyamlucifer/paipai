@@ -1,6 +1,6 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { Briefcase, Check, ChevronLeft, Download, FileUp, Footprints, FolderLock, Lock, MessageSquareText, Plus, RotateCcw, ShieldCheck, Tag, Target, Trash2, Upload, Users, X, ChevronRight } from 'lucide-react';
+import { Briefcase, Check, Landmark, ChevronLeft, Download, FileUp, Footprints, FolderLock, Lock, MessageSquareText, Plus, RotateCcw, ShieldCheck, Tag, Target, Trash2, Upload, Users, X, ChevronRight } from 'lucide-react';
 import { istToday, parseMoney, peopleOf, summarize } from '@/lib/ledger';
 import { defaultPersonal, spending } from '@/lib/personal';
 import { isPhoneApp, smsStatus } from '@/lib/client-data';
@@ -9,9 +9,10 @@ import type { Ctx } from '../tracker';
 import { AccountPage, syncLine } from './account';
 import { CatIcon, Empty, Ring, Row, Section, Seg, Sheet, TxRow, money, monthName, shortDate, useBack, useBackup } from './kit';
 import { StatementPage } from './statement';
+import { PortfolioPage } from './portfolio';
 import { ReviewPage } from './review';
 
-export type Page='statement'|'account'|'review'|'habits'|'income'|'people'|'plan'|'categories'|'backup'|'deleted'|'privacy';
+export type Page='statement'|'portfolio'|'account'|'review'|'habits'|'income'|'people'|'plan'|'categories'|'backup'|'deleted'|'privacy';
 const personalOf=(ctx:Ctx)=>ctx.data.personal||defaultPersonal();
 
 export function MoreScreen({ctx}:{ctx:Ctx}){
@@ -29,6 +30,7 @@ export function MoreScreen({ctx}:{ctx:Ctx}){
       <Row icon={<Users size={20}/>} tone="amber" title="People & splits" sub={peopleOf(ctx.data.transactions).join(', ')||'Split bills and see who owes you'} onClick={()=>ctx.open('people')}/></div></Section>
     <Section title="Plan"><div className="card list">
       <Row icon={<Target size={20}/>} tone="green" title="Savings plan" sub={state.plan.ceiling||state.plan.rd||state.plan.sip?`${money(state.plan.ceiling)} ceiling · ${monthName(state.plan.start,'short')} – ${monthName(state.plan.end,'short')}`:'Not set up · a monthly ceiling and savings goals'} onClick={()=>ctx.open('plan')}/>
+      <Row icon={<Landmark size={20}/>} tone="blue" title="Portfolio" sub={(()=>{const p=ctx.data.portfolio,n=(p?.funds.length||0)+(p?.assets.length||0);return n?`${n} holding${n===1?'':'s'} · net worth`:'Mutual funds, FDs, EPF and more';})()} onClick={()=>ctx.open('portfolio')}/>
       <Row icon={<Tag size={20}/>} tone="purple" title="Categories" sub={`${ctx.data.categories.length} categories`} onClick={()=>ctx.open('categories')}/></div></Section>
     <Section title="Data & privacy"><div className="card list">
       <Row icon={<ShieldCheck size={20}/>} tone={backup.protected?'green':'amber'} title="Backup & restore" sub={!isPhoneApp()?'Export a JSON copy any time':backup.protected?`Last copy ${backup.lastSuccess?new Date(backup.lastSuccess).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'pending'}`:'Not protected yet'} onClick={()=>ctx.open('backup')}/>
@@ -39,10 +41,10 @@ export function MoreScreen({ctx}:{ctx:Ctx}){
   </div>;
 }
 
-export const PAGE_TITLES:Record<Page,string>={statement:'Import statement',account:'Account & sync',review:'Review',habits:'Habits & tasks',income:'Income & business',people:'People & splits',plan:'Savings plan',categories:'Categories',backup:'Backup & restore',deleted:'Recently deleted',privacy:'Privacy'};
+export const PAGE_TITLES:Record<Page,string>={statement:'Import statement',portfolio:'Portfolio',account:'Account & sync',review:'Review',habits:'Habits & tasks',income:'Income & business',people:'People & splits',plan:'Savings plan',categories:'Categories',backup:'Backup & restore',deleted:'Recently deleted',privacy:'Privacy'};
 /** A More page's content, without the phone's back bar: the desktop layout shows it in its own frame. */
 export function PageBody({page,ctx}:{page:Page;ctx:Ctx}){
-  const body:Record<Page,()=>ReactNode>={statement:()=><StatementPage ctx={ctx}/>,account:()=><AccountPage ctx={ctx}/>,review:()=><ReviewPage ctx={ctx}/>,habits:()=><HabitsPage ctx={ctx}/>,income:()=><IncomePage ctx={ctx}/>,people:()=><PeoplePage ctx={ctx}/>,plan:()=><PlanPage ctx={ctx}/>,
+  const body:Record<Page,()=>ReactNode>={statement:()=><StatementPage ctx={ctx}/>,portfolio:()=><PortfolioPage ctx={ctx}/>,account:()=><AccountPage ctx={ctx}/>,review:()=><ReviewPage ctx={ctx}/>,habits:()=><HabitsPage ctx={ctx}/>,income:()=><IncomePage ctx={ctx}/>,people:()=><PeoplePage ctx={ctx}/>,plan:()=><PlanPage ctx={ctx}/>,
     categories:()=><CategoriesPage ctx={ctx}/>,backup:()=><BackupPage ctx={ctx}/>,deleted:()=><DeletedPage ctx={ctx}/>,privacy:()=><PrivacyPage/>};
   return <>{body[page]()}</>;
 }
