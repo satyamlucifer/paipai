@@ -20,3 +20,7 @@ android/local.properties
 .android-build/
 tests/fixtures/sms/*.json
 .neon
+
+.vercel/
+
+.npm-cache/

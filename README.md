@@ -48,7 +48,7 @@ npm run build
 
 See [the product review](docs/PRODUCT_REVIEW.md) for scope and accounting decisions.
 
-## Two Android builds (0.5.0)
+## Two Android builds (0.7.0)
 
 - **Standard** (`npm run android:apk` → `apk/standard/debug/app-standard-debug.apk`) declares **internet access** for optional sign-in and sync, and no SMS permissions. Bank SMS come in when you share one from Messages (long-press → Share → PaiPai) or paste it on the Review screen. This is the APK to send to the phone through chat.
 - **SMS** (`npm run android:apk:sms` → `apk/sms/debug/app-sms-debug.apk`) adds automatic capture (READ_SMS, RECEIVE_SMS, notifications). In India, Google Play Protect blocks apps declaring SMS permissions when they are sideloaded from a browser, messaging app or file manager, and Android 15+ locks the SMS permission for such installs. Install this build only over USB: `~/Library/Android/sdk/platform-tools/adb install -r android/app/build/outputs/apk/sms/debug/app-sms-debug.apk`. If SMS still shows "Restricted setting": App info → ⋮ → Allow restricted settings.
@@ -81,3 +81,9 @@ Still pending: bank-statement import, direct bank/card connections, holdings and
 `npm test` runs deterministic parser and accounting checks plus the real auth/sync stack on in-memory Postgres. The real Neon smoke test and private bank-SMS samples are separate: `npm run smoke:db` and `npm run test:sms:real`. The latter requires at least three private sample files, as described in `tests/fixtures/sms/README.md`; no real samples are bundled.
 
 See `docs/VALIDATION.md` for the checked build and known verification limits. The Play listing is a release draft; it must describe the actual permissions, optional sync and data collection. No public deployment or store submission was performed in this review.
+
+## Production addresses and Android launch
+
+The intended free addresses are `https://paipai.vercel.app` (landing) and `https://paipai-web.vercel.app` (tracker). One Vercel project can serve both: attach the app hostname as an alias; its root is rewritten to `/app`. Set `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` to the app origin, and add its `/api/auth/callback/google` URL in Google OAuth. Add database/auth/Google values only to private environment settings. The previously suggested `paipai.web.vercel.app` needs adjustment to Vercel’s supported project-domain format.
+
+Android 0.7.0 requests portrait orientation and uses the current PaiPai mark for the launcher, shortcut, native splash and UI loading screen. New phone users see a sign-in prompt; continuing offline leaves a persistent account action on app pages. The production API origin is `https://paipai-web.vercel.app`, overridable with `PAIPAI_API` for development.

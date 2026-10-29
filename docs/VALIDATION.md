@@ -26,3 +26,12 @@ This checkout continues the desktop/landing-page handoff. No public deployment o
 - No private SMS fixtures are present. The default suite marks that check skipped. `npm run test:sms:real` remains strict and requires at least three samples; synthetic parser tests do not establish real-bank coverage.
 - Bank-statement import, live bank/card connections and portfolio/holdings tracking remain unimplemented. Google account sign-in is not bank linking.
 - No secrets or personal ledger data were read into the review output or embedded in the APK.
+
+## 0.7.0 launch update
+
+- Standard Android APK builds with the current PaiPai launcher/shortcut logo, AndroidX splash screen, and portrait orientation. The web loading screen uses the same mark. Rotation and the native splash still need a physical-device check; Android may override orientation restrictions on large-screen devices.
+- A first-launch phone prompt offers Google sign-in/account creation or continuing offline. An account action remains visible throughout offline phone screens.
+- Scoped desktop watch/month-switch CSS so it cannot remove phone card padding. Browser checks assert Recent and Watch these insets and absence of horizontal overflow.
+- 131 unit/integration tests and all 13 production browser tests pass; lint, typecheck, production web build and standard Android APK build pass.
+- Source pushed to the existing private `satyamlucifer/paipai` repository. Local ledgers, environment files, downloaded client secrets, private SMS samples and signing keys are excluded.
+- Deployment target: landing at `paipai.vercel.app`, app at `paipai-web.vercel.app`. The latter host rewrites its root to `/app`; `NEXT_PUBLIC_APP_URL` sets landing links. Live deployment status must be confirmed in Vercel.
