@@ -19,7 +19,8 @@
     "db:migrate": "drizzle-kit migrate",
     "smoke:db": "NEON_SMOKE=1 vitest run tests/neon.smoke.test.ts",
     "android:apk:sms": "npm run android:ui && cd android && ./gradlew assembleSmsDebug",
-    "test:sms:real": "REAL_SMS_FIXTURES=1 vitest run tests/sms-fixtures.test.ts"
+    "test:sms:real": "REAL_SMS_FIXTURES=1 vitest run tests/sms-fixtures.test.ts",
+    "check:deployment": "node scripts/check-deployment.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.9.5",

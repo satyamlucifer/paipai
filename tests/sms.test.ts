@@ -54,8 +54,8 @@ describe('SMS inbox',()=>{
     const e=sms('Rs 900 debited from A/c XX1234','2026-10-29T09:00:00+05:30','AB-BANKA'),f=sms('Rs 900 credited to A/c XX5678','2026-10-29T09:05:00+05:30','AB-BANKB');
     const old=sms('Rs 55 paid to TEA','2026-09-30T09:00:00+05:30');
     const {ready}=buildInbox([a,b,c,d,e,f,old],{...base(),capture:{since:'2026-10-01',seen:[c.id],accounts:{}}});
-    expect(ready.map(s=>s.ids)).toEqual([[e.id,f.id],[d.id],[a.id,b.id]]);
-    expect([ready[0].kind,ready[0].destination,ready[2].kind]).toEqual(['transfer','Other account','transfer']);
+    expect(ready.map(s=>s.ids)).toEqual([[f.id],[e.id],[d.id],[a.id,b.id]]);
+    expect(ready.at(-1)?.kind).toBe('transfer'); // Unreferenced debit/credit alerts remain separate for review.
   });
   it('offers to link a manual entry with the same amount within a day',()=>{
     const {ready}=buildInbox([sms('Rs 450 debited from A/c XX1234 to SWIGGY','2026-10-28T10:00:00+05:30'),sms('Rs 450 debited from A/c XX1234 to SWIGGY','2026-10-31T10:00:00+05:30')],manual('2026-10-27'));
@@ -119,4 +119,12 @@ describe('real bank shapes',()=>{
       sms('Dear Investor, UPI mandate for Rs 999 received for IPO','2026-10-28T15:00:00+05:30','BZ-NSEIPO-S')],base());
     expect(ready.map(s=>[s.issuer,s.account])).toEqual([['IDFC FIRST','IDFC FIRST A/c ••5678'],['ICICI','ICICI Credit Card ••4321'],['ICICI','ICICI A/c ••123']]);
   });
+});
+
+// Regression: amount and arrival time are not transaction identity.
+it('never merges equal-value purchases across senders or conflicting bank references',()=>{
+  const a=sms('Rs 450 debited from A/c XX1234 to SHOP. UPI Ref 111122223333','2026-10-28T10:00:00+05:30','AB-BANKA');
+  const b=sms('Rs 450 debited from A/c XX5678 to SHOP. UPI Ref 999988887777','2026-10-28T10:01:00+05:30','AB-BANKB');
+  const c=sms('Rs 450 credited to A/c XX5678','2026-10-28T10:02:00+05:30','AB-BANKB');
+  expect(buildInbox([a,b,c],base()).ready).toHaveLength(3);
 });

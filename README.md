@@ -84,6 +84,12 @@ See `docs/VALIDATION.md` for the checked build and known verification limits. Th
 
 ## Production addresses and Android launch
 
-The intended free addresses are `https://paipai.vercel.app` (landing) and `https://paipai-web.vercel.app` (tracker). One Vercel project can serve both: attach the app hostname as an alias; its root is rewritten to `/app`. Set `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` to the app origin, and add its `/api/auth/callback/google` URL in Google OAuth. Add database/auth/Google values only to private environment settings. The previously suggested `paipai.web.vercel.app` needs adjustment to Vercel’s supported project-domain format.
+One Vercel project (`paipai`, deployed from `main` on GitHub) serves both addresses:
+
+- **Landing and privacy:** https://getpaipai.vercel.app (also the project default, paipai-three.vercel.app). `paipai.vercel.app` belongs to another Vercel account.
+- **Web app and API:** https://paipai-web.vercel.app. `next.config.ts` rewrites its root to `/app` and sends `/app` on any other host here, because sign-in cookies and Google’s callback belong to this address. Both rules turn on only when `NEXT_PUBLIC_APP_URL` is set, so `/app` works locally and in tests.
+- **Production settings (Vercel, Production only):** `DATABASE_URL`, `BETTER_AUTH_SECRET` (its own, not the local one), `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` (both `https://paipai-web.vercel.app`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Preview deployments get no database or auth settings.
+- **Google OAuth (Web client):** authorized JavaScript origin `https://paipai-web.vercel.app` and redirect URI `https://paipai-web.vercel.app/api/auth/callback/google`.
+- `npm run check:deployment -- https://paipai-web.vercel.app` checks the live API. The Vercel CLI uploads ignore only `.vercelignore` (not `.gitignore`), which keeps local data and keys out of manual deploys.
 
 Android 0.7.0 requests portrait orientation and uses the current PaiPai mark for the launcher, shortcut, native splash and UI loading screen. New phone users see a sign-in prompt; continuing offline leaves a persistent account action on app pages. The production API origin is `https://paipai-web.vercel.app`, overridable with `PAIPAI_API` for development.

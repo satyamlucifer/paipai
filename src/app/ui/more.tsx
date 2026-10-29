@@ -8,9 +8,10 @@ import { newTransactionId } from '@/lib/transaction-id';
 import type { Ctx } from '../tracker';
 import { AccountPage, syncLine } from './account';
 import { CatIcon, Empty, Ring, Row, Section, Seg, Sheet, TxRow, money, monthName, shortDate, useBack, useBackup } from './kit';
+import { StatementPage } from './statement';
 import { ReviewPage } from './review';
 
-export type Page='account'|'review'|'habits'|'income'|'people'|'plan'|'categories'|'backup'|'deleted'|'privacy';
+export type Page='statement'|'account'|'review'|'habits'|'income'|'people'|'plan'|'categories'|'backup'|'deleted'|'privacy';
 const personalOf=(ctx:Ctx)=>ctx.data.personal||defaultPersonal();
 
 export function MoreScreen({ctx}:{ctx:Ctx}){
@@ -29,6 +30,7 @@ export function MoreScreen({ctx}:{ctx:Ctx}){
       <Row icon={<Target size={20}/>} tone="green" title="Savings plan" sub={`${money(state.plan.ceiling)} ceiling · ${monthName(state.plan.start,'short')} – ${monthName(state.plan.end,'short')}`} onClick={()=>ctx.open('plan')}/>
       <Row icon={<Tag size={20}/>} tone="purple" title="Categories" sub={`${ctx.data.categories.length} categories`} onClick={()=>ctx.open('categories')}/></div></Section>
     <Section title="Data & privacy"><div className="card list">
+      <Row icon={<FileUp size={20}/>} title="Import statement" sub="Review CSV rows and link duplicate payments" onClick={()=>ctx.open('statement')}/>
       <Row icon={<ShieldCheck size={20}/>} tone={backup.protected?'green':'amber'} title="Backup & restore" sub={!isPhoneApp()?'Export a JSON copy any time':backup.protected?`Last copy ${backup.lastSuccess?new Date(backup.lastSuccess).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'pending'}`:'Not protected yet'} onClick={()=>ctx.open('backup')}/>
       <Row icon={<Download size={20}/>} title="Export this month (CSV)" right={null} onClick={()=>ctx.exportData('csv')}/>
       <Row icon={<Trash2 size={20}/>} title="Recently deleted" sub={`${deleted} entr${deleted===1?'y':'ies'}`} onClick={()=>ctx.open('deleted')}/>
@@ -37,10 +39,10 @@ export function MoreScreen({ctx}:{ctx:Ctx}){
   </div>;
 }
 
-export const PAGE_TITLES:Record<Page,string>={account:'Account & sync',review:'Review',habits:'Habits & tasks',income:'Income & business',people:'People & splits',plan:'Savings plan',categories:'Categories',backup:'Backup & restore',deleted:'Recently deleted',privacy:'Privacy'};
+export const PAGE_TITLES:Record<Page,string>={statement:'Import statement',account:'Account & sync',review:'Review',habits:'Habits & tasks',income:'Income & business',people:'People & splits',plan:'Savings plan',categories:'Categories',backup:'Backup & restore',deleted:'Recently deleted',privacy:'Privacy'};
 /** A More page's content, without the phone's back bar: the desktop layout shows it in its own frame. */
 export function PageBody({page,ctx}:{page:Page;ctx:Ctx}){
-  const body:Record<Page,()=>ReactNode>={account:()=><AccountPage ctx={ctx}/>,review:()=><ReviewPage ctx={ctx}/>,habits:()=><HabitsPage ctx={ctx}/>,income:()=><IncomePage ctx={ctx}/>,people:()=><PeoplePage ctx={ctx}/>,plan:()=><PlanPage ctx={ctx}/>,
+  const body:Record<Page,()=>ReactNode>={statement:()=><StatementPage ctx={ctx}/>,account:()=><AccountPage ctx={ctx}/>,review:()=><ReviewPage ctx={ctx}/>,habits:()=><HabitsPage ctx={ctx}/>,income:()=><IncomePage ctx={ctx}/>,people:()=><PeoplePage ctx={ctx}/>,plan:()=><PlanPage ctx={ctx}/>,
     categories:()=><CategoriesPage ctx={ctx}/>,backup:()=><BackupPage ctx={ctx}/>,deleted:()=><DeletedPage ctx={ctx}/>,privacy:()=><PrivacyPage/>};
   return <>{body[page]()}</>;
 }

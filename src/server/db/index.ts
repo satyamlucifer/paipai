@@ -14,7 +14,7 @@ export type DB=PgDatabase<PgQueryResultHKT,typeof schema>;
 export function postgresDb(url:string):DB{
   // Neon's URLs say sslmode=require. Today pg treats that as verify-full; pin it so pg 9 keeps checking the certificate.
   const u=new URL(url);if(['prefer','require','verify-ca'].includes(u.searchParams.get('sslmode')||''))u.searchParams.set('sslmode','verify-full');
-  const pool=new Pool({connectionString:u.toString(),max:5,idleTimeoutMillis:5000});
+  const pool=new Pool({connectionString:u.toString(),max:5,idleTimeoutMillis:5000,connectionTimeoutMillis:8000,statement_timeout:8000,query_timeout:10000});
   attachDatabasePool(pool);
   return drizzle({client:pool,schema}) as unknown as DB;
 }

@@ -234,7 +234,7 @@ public final class MainActivity extends Activity {
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("*/*");
                 intent.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
-                intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream"});
+                intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/csv","text/comma-separated-values","text/plain","application/octet-stream"});
                 try{startActivityForResult(intent,IMPORT_FILE);}catch(Exception e){deliverImport(null,"No file picker is available.");}
             });
         }
@@ -242,7 +242,7 @@ public final class MainActivity extends Activity {
     /** Hands a picked file to the page, which validates it and asks before replacing anything. */
     private void deliverImport(String text,String error) {
         webView.evaluateJavascript("(()=>{if(!window.paisaImportResult)return false;window.paisaImportResult("+JSONObject.quote(text)+","+JSONObject.quote(error)+");return true})()",result->{
-            if(!"true".equals(result)&&text!=null)Toast.makeText(this,"Import interrupted. Tap Restore backup and choose the file again.",Toast.LENGTH_LONG).show();
+            if(!"true".equals(result)&&text!=null)Toast.makeText(this,"Import interrupted. Open the import screen and choose the file again.",Toast.LENGTH_LONG).show();
         });
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {

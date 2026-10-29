@@ -1,0 +1,17 @@
+# The Vercel CLI reads only this file when uploading (not .gitignore). Keep private and local-only files out.
+.env*
+!.env.example
+data/
+docs/private/
+tests/fixtures/sms/*.json
+android/
+apk/
+*.apk
+*.aab
+*.keystore
+.neon
+store/
+test-results/
+playwright-report/
+coverage/
+.npm-cache/

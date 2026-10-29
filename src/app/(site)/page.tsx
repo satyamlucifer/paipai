@@ -41,7 +41,7 @@ export default function Landing(){
           <ul className="trust"><li><BadgeCheck/>Free, no ads</li><li><Lock/>SMS text stays on your device</li><li><RefreshCw/>Phone and web in sync</li></ul>
         </div>
         <div className="hero-visual">
-          <div className="browser"><div className="bar" aria-hidden="true"><i/><i/><i/><span>paipai.vercel.app/app</span></div>
+          <div className="browser"><div className="bar" aria-hidden="true"><i/><i/><i/><span>paipai-web.vercel.app</span></div>
             <Image src={desktop} alt="PaiPai on a laptop: this month’s spending against the budget, a spending chart and top categories" priority sizes="(min-width: 1088px) 1040px, 100vw"/></div>
           <div className="phone"><Image src={home} alt="PaiPai on a phone: today and this month at a glance" sizes="(min-width: 1088px) 232px, 30vw"/></div>
         </div>

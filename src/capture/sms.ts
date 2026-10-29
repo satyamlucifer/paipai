@@ -173,9 +173,10 @@ function suggestion(sms:RawSms,p:Read,data:Data,cap:CaptureState,hints:Hints={})
   return {ids:[sms.id],time:sms.date,date:istDate(sms.date),sender:sms.address,issuer,body:sms.body,amount:p.amount,direction:p.direction,payee:p.payee,masked:p.masked,ref:p.ref,match:null,
     ...c,...learnedFor(p,c,data,hints),account:cardSide?UNKNOWN:own,destination:cardSide?(own!==UNKNOWN?own:c.destination):c.destination};
 }
-/** One payment can produce two SMS: the same reference, a debit and credit between your own accounts minutes apart, or both sides of a card bill. */
+/** Only a shared reference can merge alerts automatically. Amount and proximity are not proof. */
 function mergeInto(out:Suggestion[],s:Suggestion){
-  const twin=out.find(p=>p.amount===s.amount&&(!!s.ref&&p.ref===s.ref||p.sender!==s.sender&&(Math.abs(p.time-s.time)<=6e5||p.kind==='card_payment'&&s.kind==='card_payment'&&Math.abs(p.time-s.time)<=2592e5)));
+  const twin=out.find(p=>p.amount===s.amount&&!!s.ref&&p.ref===s.ref&&Math.abs(p.time-s.time)<=3*864e5&&
+    (p.direction===s.direction?p.account===s.account&&p.masked===s.masked:!!p.masked&&!!s.masked&&p.masked!==s.masked));
   if(!twin){out.push(s);return;}
   twin.ids.push(...s.ids);twin.payee||=s.payee;
   if(!twin.hint&&s.hint)Object.assign(twin,{payeeId:s.payeeId,description:s.description,tags:s.tags,item:s.item,hint:s.hint,hintUsers:s.hintUsers,category:twin.category??s.category});
@@ -207,7 +208,7 @@ export const isReady=(s:Suggestion)=>!s.match&&s.account!==UNKNOWN&&s.destinatio
 const describe=(s:Suggestion)=>s.description||s.payee||(s.kind==='card_payment'?'Card bill payment':s.kind==='transfer'?`Transfer to ${s.destination}`:`${s.direction==='debit'?'Payment':'Money received'} · ${s.sender}`);
 /** The `save` payload for a suggestion, validated again by makeTransaction. */
 export function entryFor(s:Suggestion,id:string){
-  return {action:'save',id,date:s.date,description:describe(s),amount:(s.amount/100).toFixed(2),kind:s.kind,category:categorized(s.kind)?s.category:null,account:s.account,destination:s.destination,person:s.person,splitCount:1,oneTime:false,note:`From SMS · ${s.sender}`,reviewed:true,
+  return {action:'save',id,date:s.date,description:describe(s),amount:(s.amount/100).toFixed(2),kind:s.kind,category:categorized(s.kind)?s.category:null,account:s.account,destination:s.destination,person:s.person,splitCount:1,oneTime:false,note:`From SMS · ${s.sender}`,bankReference:s.ref||undefined,reviewed:true,
     item:s.item||undefined,tags:s.tags,payeeId:s.payeeId||undefined};
 }
 export function draftFor(s:Suggestion,id:string):Transaction{

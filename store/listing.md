@@ -53,7 +53,7 @@ Made in India, for the way we pay.
 
 **App category:** Finance · **Tags:** pick Budgeting / Personal finance if offered
 
-**Contact details:** email = satyamrajarya@gmail.com · website = https://paipai.vercel.app (verify live after deployment)
+**Contact details:** email = satyamrajarya@gmail.com · website = https://getpaipai.vercel.app
 
 **Graphics** (`store/images/`): `icon-512.png` (app icon), `feature-1024x500.jpg` (feature graphic), `1-home.jpg` … `6-share-sms.jpg` (phone screenshots, 1080×1920)
 
@@ -61,7 +61,7 @@ Made in India, for the way we pay.
 
 | Form | Answer |
 |---|---|
-| Privacy policy | `https://paipai.vercel.app/privacy` (must be live before submission) |
+| Privacy policy | `https://getpaipai.vercel.app/privacy` |
 | App access | Phone tracking works without an account. Optional sync requires Google sign-in; provide current reviewer instructions in Play Console. |
 | Ads | No, my app does not contain ads |
 | Content rating | Category "All other app types". Answer **No** to violence, sexuality, language, drugs, gambling, user interaction and sharing, and digital purchases |
@@ -73,7 +73,7 @@ Made in India, for the way we pay.
 | Financial features | Describe actual budgeting/expense-tracking features using the current Console choices. PaiPai does not move money, lend, trade or link banks. Revisit the declaration before adding financial integrations. |
 | Health apps | No health features: habits are plain checkboxes you name yourself |
 
-**Google sign-in is implemented now.** Do not use the former “no account / no internet / no data collected” answers. Account-deletion URL: `https://paipai.vercel.app/delete-account` (must be live). Review the exact collection types, purposes and sharing classifications against the release and its SDKs. References: [Google’s account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111), [financial features declaration](https://support.google.com/googleplay/android-developer/answer/13849271). These are draft release notes, not evidence of Google approval.
+**Google sign-in is implemented now.** Do not use the former “no account / no internet / no data collected” answers. Account-deletion URL: `https://getpaipai.vercel.app/delete-account` (must be live). Review the exact collection types, purposes and sharing classifications against the release and its SDKs. References: [Google’s account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111), [financial features declaration](https://support.google.com/googleplay/android-developer/answer/13849271). These are draft release notes, not evidence of Google approval.
 
 ## Closed test → production (personal accounts)
 

@@ -9,10 +9,10 @@ export type SyncRecord={kind:'tx'|'doc';id:string;data:unknown;updatedAt:number;
  *  the snapshot, so backups and exports never carry it. */
 export type SyncState={cursor:number;hashes:Record<string,string>};
 
-export const DOCS=['categories','personal','capture','candidates','analysis'] as const;
+export const DOCS=['categories','personal','capture','candidates','analysis','imports'] as const;
 type Doc=typeof DOCS[number];
 type Local=Omit<SyncRecord,'updatedAt'|'deleted'>;
-const docSchemas:Record<Doc,z.ZodType>={categories:snapshotSchema.shape.categories,personal:snapshotSchema.shape.personal.unwrap(),
+const docSchemas:Record<Doc,z.ZodType>={imports:snapshotSchema.shape.imports.unwrap(),categories:snapshotSchema.shape.categories,personal:snapshotSchema.shape.personal.unwrap(),
   capture:snapshotSchema.shape.capture.unwrap(),candidates:snapshotSchema.shape.candidates,analysis:snapshotSchema.shape.analysis};
 const recordSchema=z.object({kind:z.enum(['tx','doc']),id:z.string().min(1).max(100),data:z.unknown(),updatedAt:z.number().int().min(0),deleted:z.boolean()});
 const keyOf=(r:{kind:string;id:string})=>`${r.kind}:${r.id}`;
@@ -81,7 +81,7 @@ export function mergeRecord(local:SyncRecord,remote:SyncRecord):SyncRecord{
   return local.updatedAt>remote.updatedAt?local:remote;
 }
 
-const MERGED=new Set(['categories','capture','candidates','personal']);
+const MERGED=new Set(['categories','capture','candidates','personal','imports']);
 const unionBy=<T>(older:T[],newer:T[],key:(x:T)=>string)=>{const m=new Map(older.map(x=>[key(x),x]));for(const x of newer)m.set(key(x),x);return [...m.values()];};
 /** Combines two versions of a settings document. Items are joined by name or id, and where both sides have the same
  *  item the newer side's version wins. The plan and the SMS start date come from the newer side. */
@@ -89,6 +89,7 @@ export function mergeDoc(id:Doc,local:unknown,remote:unknown,localNewer:boolean)
   const [older,newer]=localNewer?[remote,local]:[local,remote];
   if(id==='categories')return unionBy(older as Snapshot['categories'],newer as Snapshot['categories'],c=>c.name.toLowerCase());
   if(id==='candidates')return unionBy(older as Snapshot['candidates'],newer as Snapshot['candidates'],c=>c.transaction.id);
+  if(id==='imports')return {seen:[...new Set([...(older as {seen:string[]}).seen,...(newer as {seen:string[]}).seen])]};
   if(id==='capture'){const o=older as CaptureState,n=newer as CaptureState;return {since:n.since,seen:[...new Set([...o.seen,...n.seen])],accounts:{...o.accounts,...n.accounts}};}
   if(id==='personal'){
     const o=older as PersonalState,n=newer as PersonalState,months={...o.monthBudgets},logs={...o.habitLogs};

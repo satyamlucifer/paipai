@@ -49,7 +49,7 @@ export default function Privacy(){
       <h2>Keeping and deleting your data</h2>
       <ul>
         <li>Synced data stays in your account until you delete it or the account.</li>
-        <li><b>Delete your account:</b> in the app or on the web at <a href={APP}>paipai.vercel.app/app</a>, open Account &amp; sync and choose Delete account. This immediately deletes your account, sessions, synced data and community contributions. Copies in provider backups remain until the configured backup retention period expires.</li>
+        <li><b>Delete your account:</b> in the app or on the web at <a href={APP}>paipai-web.vercel.app</a>, open Account &amp; sync and choose Delete account. This immediately deletes your account, sessions, synced data and community contributions. Copies in provider backups remain until the configured backup retention period expires.</li>
         <li><b>Can’t sign in?</b> See <a href="/delete-account">account deletion instructions</a> or email <Mail/> from the address you signed in with, and we’ll delete your account for you.</li>
         <li>Turning off <b>Help others categorise payments</b> deletes your contributions right away.</li>
         <li>Signing out keeps entries on that device. Uninstalling the app or clearing the browser’s site data removes them from the device.</li>

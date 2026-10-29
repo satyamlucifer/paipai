@@ -1,11 +1,12 @@
 import { personalSchema, defaultCategories, defaultPersonal, personalActions, updatePersonal, type PersonalState } from './personal';
 import { z } from 'zod';
 import { parseMoney, peopleOf, postingsFor, type Category, type Transaction } from './ledger';
+import { statementMatches, statementRowSchema } from '../imports/statement';
 import { makeTransaction } from './validation';
 import { defaultCapture, fingerprint, type CaptureState } from '../capture/sms';
 
 export interface HistoryMonth {rows:number;first_date:string;last_date:string;recorded_paise:number;consumption_paise:number;groups:Record<string,number>;categories:Record<string,number>}
-export interface Snapshot {version?:1|2;personal?:PersonalState;capture?:CaptureState;transactions:Transaction[];categories:Category[];candidates:{transaction:Transaction;possibleMatch:string;reason:string}[];analysis:{months:Record<string,HistoryMonth>}}
+export interface Snapshot {version?:1|2;personal?:PersonalState;imports?:{seen:string[]};capture?:CaptureState;transactions:Transaction[];categories:Category[];candidates:{transaction:Transaction;possibleMatch:string;reason:string}[];analysis:{months:Record<string,HistoryMonth>}}
 
 const amountSchema=z.number().int().min(0).max(100_000_000_000);
 const dateSchema=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
@@ -20,8 +21,8 @@ const transactionSchema=z.object({
   destination:z.string(),person:z.string().nullable(),note:z.string(),source:z.string(),confidence:z.string(),
   lateNight:z.boolean(),fee:amountSchema,paidVia:z.string(),deleted:z.boolean().optional(),reviewReasons:z.array(z.string()),
 });
-export const extendedTransactionSchema=transactionSchema.extend({updatedAt:z.number().int().min(0).optional(),item:z.string().max(120).optional(),location:z.string().max(80).optional(),tags:z.array(z.string().max(60)).max(12).optional(),scope:z.enum(['personal','business']).optional(),incomeStream:z.string().max(100).optional(),essential:z.boolean().optional(),captureId:z.string().regex(fingerprint).optional(),splitWith:z.array(z.string().min(1).max(40)).max(19).optional(),payeeId:z.string().min(1).max(200).optional()});
-export const snapshotSchema=z.object({version:z.union([z.literal(1),z.literal(2)]).optional(),personal:personalSchema.optional(),
+export const extendedTransactionSchema=transactionSchema.extend({bankReference:z.string().max(120).optional(),updatedAt:z.number().int().min(0).optional(),item:z.string().max(120).optional(),location:z.string().max(80).optional(),tags:z.array(z.string().max(60)).max(12).optional(),scope:z.enum(['personal','business']).optional(),incomeStream:z.string().max(100).optional(),essential:z.boolean().optional(),captureId:z.string().regex(fingerprint).optional(),splitWith:z.array(z.string().min(1).max(40)).max(19).optional(),payeeId:z.string().min(1).max(200).optional()});
+export const snapshotSchema=z.object({version:z.union([z.literal(1),z.literal(2)]).optional(),personal:personalSchema.optional(),imports:z.object({seen:z.array(z.string().regex(fingerprint)).max(100000)}).optional(),
   capture:z.object({since:dateSchema,seen:z.array(z.string().regex(fingerprint)).max(100000),accounts:z.record(z.string().regex(/^XX\d{3,4}$/),z.string().min(1).max(100))}).optional(),transactions:z.array(extendedTransactionSchema),
   categories:z.array(z.object({name:z.string().min(1),group:z.string().min(1),kind:z.enum(['expense','savings','income']),monthly_budget_paise:amountSchema,legacy_names:z.array(z.string())})),
   candidates:z.array(z.object({transaction:extendedTransactionSchema,possibleMatch:z.string(),reason:z.string()})),
@@ -94,6 +95,30 @@ export function applyLocalChange(current:Snapshot,input:unknown,now=Date.now()):
       postingsFor(c.transaction);data.transactions.push({...c.transaction,updatedAt:now});
     }
     data.candidates=data.candidates.filter(c=>c.transaction.id!==r.id);
+  }else if(action==='statement-import') {
+    const r=z.object({items:z.array(z.object({row:statementRowSchema,decision:z.enum(['add','link','skip']),matchId:z.string().optional(),entry:z.unknown().optional()})).min(1).max(500)}).parse(input);
+    const seen=new Set(data.imports?.seen||[]);
+    for(const item of r.items){
+      const row=item.row;if(seen.has(row.key))continue;
+      if(item.decision==='link'){
+        const t=statementMatches(row,data).find(t=>t.id===item.matchId);
+        if(!t)throw new Error('The matching entry changed. Preview the statement again.');
+        // Keep all user edits, splits and categories; only add missing bank evidence.
+        if(!t.bankReference&&row.reference)t.bankReference=row.reference;
+        t.updatedAt=now;
+      }else if(item.decision==='add'){
+        const id=`csv-${row.key}`;
+        if(data.transactions.some(t=>t.id===id)||data.candidates.some(c=>c.transaction.id===id))throw new Error('This statement row already exists.');
+        const entry=z.object({}).passthrough().parse(item.entry);
+        const incomingTransfer=row.direction==='credit'&&['transfer','card_payment'].includes(String(entry.kind));
+        const t=makeTransaction({...entry,action:'save',id,date:row.date,amount:(row.amount/100).toFixed(2),account:incomingTransfer?entry.destination:row.account,destination:incomingTransfer?row.account:entry.destination,description:row.description,reviewed:true},data.categories);
+        if(!incomingTransfer&&['income','refund','settle_up'].includes(t.kind)!==(row.direction==='credit'))throw new Error('The chosen type does not match the bank debit or credit. Link incoming transfers to their outgoing entry.');
+        t.source='statement';t.bankReference=row.reference||undefined;t.updatedAt=now;postingsFor(t);data.transactions.push(t);
+      }
+      seen.add(row.key);
+    }
+    if(seen.size>100000)throw new Error('Import history is full. Export a backup before continuing.');
+    data.imports={seen:[...seen]};
   }else if(action.startsWith('capture-')) {
     // SMS handling is atomic: a failure anywhere leaves the clone, and the saved data, untouched.
     const cap:CaptureState=structuredClone(data.capture||defaultCapture()),seen=new Set(cap.seen);

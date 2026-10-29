@@ -11,6 +11,8 @@ export interface Transaction {
   splitWith?:string[];
   /** Stable key for the other side of an SMS payment: its UPI ID when the message has one, else its name in lower case. */
   payeeId?:string;
+  /** Bank reference retained as evidence; never sufficient alone to merge payments. */
+  bankReference?:string;
 }
 export interface Posting {account: string; amount: number; category?: string; group?: string}
 export const defaultAccounts = ['Bank account','Cash','UPI Lite','Credit card','Unspecified payment account'];

@@ -1,9 +1,16 @@
 import type { NextConfig } from 'next';
+// In production the tracker has its own address (NEXT_PUBLIC_APP_URL, e.g. https://paipai-web.vercel.app) and the same
+// deployment serves the landing page everywhere else. Unset locally and in tests, so /app works on any host there.
+const app=process.env.NEXT_PUBLIC_APP_URL?new URL(process.env.NEXT_PUBLIC_APP_URL):null;
 const config: NextConfig = {
   devIndicators: false,
   serverExternalPackages: ['node:sqlite'],
   async rewrites() {
-    return [{source:'/',has:[{type:'host' as const,value:'paipai-web.vercel.app'}],destination:'/app'}];
+    return app?[{source:'/',has:[{type:'host' as const,value:app.host}],destination:'/app'}]:[];
+  },
+  async redirects() {
+    // Sign-in cookies and Google's callback belong to the app's address, so the tracker on any other host goes there.
+    return app?[{source:'/app',missing:[{type:'host' as const,value:app.host}],destination:app.origin,permanent:false}]:[];
   },
   async headers() {
     return [{source: '/:path*', headers: [
