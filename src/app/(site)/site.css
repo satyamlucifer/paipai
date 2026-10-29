@@ -62,7 +62,7 @@ h1,h2,h3{letter-spacing:-.025em;line-height:1.15;margin:0;text-wrap:balance}
 .spot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:center}
 .spot-copy p:not(.eyebrow){color:var(--ink-2);font-size:17.5px;margin:18px 0 0}
 .mocks{display:grid;gap:18px;padding:36px 32px;border-radius:26px;background:radial-gradient(500px 300px at 90% 0%,#178060 0%,rgba(23,128,96,0) 70%),linear-gradient(160deg,#0F5A43,#0A3B2C)}
-.mock{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 14px 34px -14px rgba(0,0,0,.45);max-width:420px}
+.mock{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 14px 34px -14px rgba(0,0,0,.45);max-width:420px;min-width:0} /* min-width:0 lets the UPI line truncate instead of widening the page */
 .mock+.mock{margin-left:auto}
 .mock-top{display:flex;align-items:center;gap:12px}
 .mock-ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--brand)}.mock-ic svg{width:20px;height:20px}
