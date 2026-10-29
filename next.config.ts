@@ -6,7 +6,8 @@ const config: NextConfig = {
   devIndicators: false,
   serverExternalPackages: ['node:sqlite'],
   async rewrites() {
-    return app?[{source:'/',has:[{type:'host' as const,value:app.host}],destination:'/app'}]:[];
+    // beforeFiles: / is also the landing page, and a plain list would only apply after pages are matched.
+    return {beforeFiles:app?[{source:'/',has:[{type:'host' as const,value:app.host}],destination:'/app'}]:[],afterFiles:[],fallback:[]};
   },
   async redirects() {
     // Sign-in cookies and Google's callback belong to the app's address, so the tracker on any other host goes there.
