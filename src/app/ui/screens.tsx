@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, Download, Footprints, Lock, MessageSquareText, ReceiptText, Search, ShieldAlert, Sparkles, X } from 'lucide-react';
 import { istToday, summarize, type Category, type Transaction } from '@/lib/ledger';
 import { DuplicatesNotice } from './duplicates';
+import { NetWorthCard } from './portfolio';
 import { defaultPersonal, effectiveCategories, insights } from '@/lib/personal';
 import { budgetStatus, compareMonths, dailySeries, dayGroups, monthPace, topPayees, weekdayPattern } from '@/lib/insights';
 import { LogoMark } from './logo';
@@ -48,6 +49,7 @@ export function HomeScreen({ctx}:{ctx:Ctx}){
     {month>=plan.start&&month<=plan.end&&(plan.rd>0||plan.sip>0||s.plannedEmergency>0)&&<Section title="Savings plan" action={<button className="link" onClick={()=>ctx.open('plan')}>Plan</button>}>
       <div className="card rings">{([['RD',s.rd,plan.rd],['SIP',s.sip,plan.sip],['Emergency',s.emergency,s.plannedEmergency]] as [string,number,number][]).map(([label,v,goal])=><div key={label}>
         <Ring value={v} max={goal} size={66} stroke={7} tone="green"><b>{goal?Math.round(Math.min(1,v/goal)*100):0}%</b></Ring><strong>{label}</strong><small>{short(v)} of {short(goal)}</small></div>)}</div></Section>}
+    <NetWorthCard ctx={ctx}/>
     <HabitsToday ctx={ctx}/>
     <p className="foot-note"><Lock size={13}/>{isPhoneApp()?'Stored on this phone':'Stored in this browser'}{ctx.cloud.account?' · synced to your account':''}</p>
   </div>;

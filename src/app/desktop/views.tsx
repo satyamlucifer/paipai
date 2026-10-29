@@ -8,6 +8,7 @@ import type { Ctx } from '../tracker';
 import { Bar, CatIcon, inflow, kindLabel, money, monthName, neutralKind, shortDate } from '../ui/kit';
 import { BudgetSheet } from '../ui/screens';
 import { DuplicatesNotice } from '../ui/duplicates';
+import { NetWorthCard } from '../ui/portfolio';
 import { BarList, Columns, SpendLine } from './charts';
 
 export interface TxFilter {category?:string}
@@ -42,7 +43,7 @@ export function Overview({ctx,show}:{ctx:Ctx;show:(f:TxFilter)=>void}){
   const watch=budgets.filter(c=>c.monthly_budget_paise>0&&c.group!=='Savings').sort((a,b)=>b.actual/b.monthly_budget_paise-a.actual/a.monthly_budget_paise).slice(0,5);
   const recent=[...data.transactions].filter(t=>!t.deleted).sort((a,b)=>b.date.localeCompare(a.date)||(b.updatedAt||0)-(a.updatedAt||0)).slice(0,8);
   const change=pct(cmp.now,cmp.before),prevName=monthName(prev,'short');
-  if(!data.transactions.some(t=>!t.deleted))return <Welcome ctx={ctx}/>;
+  if(!data.transactions.some(t=>!t.deleted))return <div className="dstack"><Welcome ctx={ctx}/><NetWorthCard ctx={ctx}/></div>;
   return <div className="dgrid">
     <div className="stats">
       <Stat hero label={current?'Spent this month':`Spent in ${monthName(month,'short')}`} value={money(s.spent)} testId="personal-spending"
@@ -56,6 +57,7 @@ export function Overview({ctx,show}:{ctx:Ctx;show:(f:TxFilter)=>void}){
       <Stat label="Saved" value={money(s.saved)} sub={s.income?`${Math.round(s.saved/s.income*100)}% of income`:'RD, SIP and other savings'}/>
       <Stat label="Net" value={`${s.income-s.spent<0?'−':''}${money(Math.abs(s.income-s.spent))}`} sub="Income minus spending"/>
     </div>
+    <NetWorthCard ctx={ctx}/>
     <Card title="Spending through the month" className="span-2">
       {upTo||p.rows.length?<SpendLine days={days} now={cumulative(s.rows,month).slice(0,upTo)} before={cumulative(p.rows,prev)} beforeName={monthName(prev,'short')}
         budget={budget||undefined} label={d=>`${d} ${monthName(month,'short')}`}/>:<p className="muted">Nothing recorded for this month yet.</p>}

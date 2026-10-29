@@ -34,4 +34,11 @@ test('desktop: a fund and an FD add up to net worth, and stay after a reload',as
   await expect(worth).toHaveText('₹2,10,963.12');
   expect(asked).toContain('?q=parag%20flexi');
   expect(asked).toContain('?codes=122639');
+  // The overview shows the same net worth and opens Portfolio.
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Overview',exact:true}).click();
+  const card=page.getByRole('button',{name:/Net worth/});
+  await expect(card).toContainText('₹2,10,963.12');
+  await page.screenshot({path:'test-results/desktop-overview-networth.png'});
+  await card.click();
+  await expect(page.getByTestId('net-worth')).toBeVisible();
 });

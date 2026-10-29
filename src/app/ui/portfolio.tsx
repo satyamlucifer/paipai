@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ChartLine, Landmark, Plus } from 'lucide-react';
+import { ChartLine, ChevronRight, Landmark, Plus } from 'lucide-react';
 import type { FundPrice } from '@/lib/amfi';
 import { fetchFunds, savedPrices } from '@/lib/funds-api';
 import { istToday } from '@/lib/ledger';
@@ -11,17 +11,33 @@ import { Empty, Section, Sheet, money, short, shortDate } from './kit';
 const navText=(nav:number)=>`₹${(nav/10000).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:4})}`;
 const unitsText=(units:number)=>(units/1000).toLocaleString('en-IN',{maximumFractionDigits:3});
 
-/** Net worth: mutual funds valued with AMFI's daily NAV, plus assets you value yourself. */
-export function PortfolioPage({ctx}:{ctx:Ctx}){
-  const p=useMemo(()=>ctx.data.portfolio??{funds:[],assets:[]},[ctx.data.portfolio]);
+/** Prices for the funds held: the last ones this device saw at once, then the day's from the server. */
+function usePrices(codes:string){
   const [prices,setPrices]=useState<Record<string,FundPrice>>(savedPrices),[offline,setOffline]=useState(false);
-  const [fund,setFund]=useState<Fund|'new'|null>(null),[asset,setAsset]=useState<Asset|'new'|null>(null);
-  const codes=p.funds.map(f=>f.code).sort().join(',');
   useEffect(()=>{
     if(!codes)return;let live=true;
     fetchFunds({codes:codes.split(',')}).then(list=>{if(live){setPrices(old=>({...old,...Object.fromEntries(list.map(f=>[f.code,f]))}));setOffline(false);}},()=>{if(live)setOffline(true);});
     return()=>{live=false;};
   },[codes]);
+  return {prices,offline};
+}
+const codesOf=(p?:{funds:Fund[]})=>(p?.funds||[]).map(f=>f.code).sort().join(',');
+
+/** Net worth at a glance on Home and the desktop overview, once you hold something. Opens Portfolio. */
+export function NetWorthCard({ctx}:{ctx:Ctx}){
+  const p=ctx.data.portfolio,{prices}=usePrices(codesOf(p));
+  if(!p||!p.funds.length&&!p.assets.length)return null;
+  const t=portfolioTotals(p,prices);
+  return <button className="card networth" onClick={()=>ctx.open('portfolio')}><span className="cat-icon t-blue" aria-hidden="true"><Landmark size={20}/></span>
+    <span className="row-main"><small>Net worth</small><strong className="tabular">{money(t.total)}</strong>
+      <small>Mutual funds {short(t.fundsTotal)} · Other assets {short(t.assetsTotal)}{t.asOf?` · NAV ${shortDate(t.asOf)}`:''}</small></span><ChevronRight size={18} aria-hidden="true"/></button>;
+}
+
+/** Net worth: mutual funds valued with AMFI's daily NAV, plus assets you value yourself. */
+export function PortfolioPage({ctx}:{ctx:Ctx}){
+  const p=useMemo(()=>ctx.data.portfolio??{funds:[],assets:[]},[ctx.data.portfolio]);
+  const {prices,offline}=usePrices(codesOf(p));
+  const [fund,setFund]=useState<Fund|'new'|null>(null),[asset,setAsset]=useState<Asset|'new'|null>(null);
   const t=useMemo(()=>portfolioTotals(p,prices),[p,prices]),gain=t.fundsTotal-t.invested;
   return <div className="stack portfolio">
     <section className="hero small" aria-label="Net worth"><div className="hero-top"><span>Net worth</span>{t.asOf&&<span className="pill">NAV {shortDate(t.asOf)}</span>}</div>

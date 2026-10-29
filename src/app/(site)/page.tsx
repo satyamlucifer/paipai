@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { ArrowRight, BadgeCheck, Ban, BookUser, Coffee, KeyRound, Lock, MessageSquareText, RefreshCw, Smartphone, Split, Target, Trash2, Users, UtensilsCrossed } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Ban, BookUser, Coffee, CopyCheck, FileUp, KeyRound, Landmark, Lock, MessageSquareText, RefreshCw, Smartphone, Split, Target, Trash2, Users, UtensilsCrossed } from 'lucide-react';
 import { APP, EMAIL, Footer, Header } from './chrome';
 // Screenshots use made-up data: the phone ones from `npm run store:images`, the laptop one from the signed-in web app.
 import desktop from './shots/desktop.png';
@@ -15,6 +15,9 @@ const FEATURES=[
   [Target,'Budgets and insights','Monthly budgets by category, what’s left with a daily allowance, and clear charts of where your money went.'],
   [Split,'Split with anyone','Split a bill with friends or flatmates, count only your share, and settle up later.'],
   [RefreshCw,'Phone and web, in sync','Sign in with Google and pick up on your laptop where you left off on your phone. Works offline and syncs when you’re back.'],
+  [FileUp,'Import bank statements','Bring in a month from your bank’s CSV. You check every row before it is added.'],
+  [CopyCheck,'Never counted twice','The same payment from an SMS, a statement and your own typing is flagged, and merges in one tap.'],
+  [Landmark,'Net worth in one place','Add your mutual funds and PaiPai values them with AMFI’s daily NAV, alongside FDs, EPF, gold and more.'],
 ] as const;
 
 const SHOTS=[[home,'Home','Today and this month at a glance'],[share,'Share an SMS','The entry is drafted for you'],[budgets,'Budgets','What’s left in each category'],[insights,'Insights','Where your money went']] as const;

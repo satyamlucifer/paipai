@@ -67,7 +67,7 @@ test('Play Store images',async({page,browser})=>{
   await open(share,'share');await share.getByRole('dialog').getByLabel('Amount').waitFor();await shot(share,'6-share-sms');
 
   // Icon and feature graphic share the launcher's vector (res/drawable/ic_wallet.xml), cropped to its visible 72dp.
-  const logo='<svg xmlns="http://www.w3.org/2000/svg" viewBox="13 13 82 82"><path fill="#0B7A55" d="M0,0h108v108h-108z"/><g transform="translate(3.5 1) translate(55 53) scale(1.1) translate(-55 -53)"><path fill="#fff" d="M36,30.5Q36,29 37.5,29H45V74.5A4.5,4.5 0 0 1 36,74.5Z"/><path fill="none" stroke="#fff" stroke-width="9" d="M67.449,48.177A13.5,13.5 0 1 1 52.823,33.551"/><path fill="none" stroke="#FFB547" stroke-width="9" d="M57.177,31.551A13.5,13.5 0 0 1 69.449,43.823"/></g></svg>';
+  const logo='<svg xmlns="http://www.w3.org/2000/svg" viewBox="13 13 82 82"><path fill="#0B7A55" d="M0,0h108v108h-108z"/><g transform="translate(3.2 3.5) translate(55 53) scale(1.05) translate(-55 -53)"><path fill="#fff" d="M36,30.5Q36,29 37.5,29H45V74.5A4.5,4.5 0 0 1 36,74.5Z"/><path fill="none" stroke="#fff" stroke-width="9" d="M67.449,48.177A13.5,13.5 0 1 1 52.823,33.551"/><path fill="none" stroke="#FFB547" stroke-width="9" d="M57.177,31.551A13.5,13.5 0 0 1 69.449,43.823"/></g></svg>';
   const art=await browser.newPage({viewport:{width:512,height:512},deviceScaleFactor:1});
   await art.setContent(`<body style="margin:0">${logo.replace('<svg ','<svg width="512" height="512" ')}</body>`);await art.screenshot({path:`${out}/icon-512.png`});
   const home=(await fs.readFile(`${out}/1-home.jpg`)).toString('base64');
