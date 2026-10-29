@@ -13,6 +13,8 @@ export interface Transaction {
   payeeId?:string;
   /** Bank reference retained as evidence; never sufficient alone to merge payments. */
   bankReference?:string;
+  /** Entries the user said are different payments, so they are never offered as duplicates again. */
+  keepSeparate?:string[];
 }
 export interface Posting {account: string; amount: number; category?: string; group?: string}
 export const defaultAccounts = ['Bank account','Cash','UPI Lite','Credit card','Unspecified payment account'];

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, Download, Footprints, Lock, MessageSquareText, ReceiptText, Search, ShieldAlert, Sparkles, X } from 'lucide-react';
 import { istToday, summarize, type Category, type Transaction } from '@/lib/ledger';
+import { DuplicatesNotice } from './duplicates';
 import { defaultPersonal, effectiveCategories, insights } from '@/lib/personal';
 import { budgetStatus, compareMonths, dailySeries, dayGroups, monthPace, topPayees, weekdayPattern } from '@/lib/insights';
 import { LogoMark } from './logo';
@@ -79,7 +80,7 @@ export function ActivityScreen({ctx}:{ctx:Ctx}){
   const rows=data.transactions.filter(t=>!t.deleted&&t.date.startsWith(month)),q=query.trim().toLowerCase();
   const shown=rows.filter(t=>FILTERS[filter][1](t)&&(!q||`${t.description} ${t.item||''} ${t.category||''} ${t.note} ${t.account} ${t.location||''} ${(t.tags||[]).join(' ')} ${t.incomeStream||''}`.toLowerCase().includes(q)));
   const s=insights(data.transactions,month,personalOf(ctx)),pending=ctx.sms.inbox.ready.length,groups=dayGroups(shown);
-  return <div className="screen">
+  return <div className="screen"><DuplicatesNotice ctx={ctx}/>
     <header className="appbar"><h1>Activity</h1><div className="appbar-actions"><button className={`icon-btn ${searching?'on':''}`} aria-label="Search transactions" onClick={()=>{setSearching(v=>!v);setQuery('');}}><Search size={20}/></button>
       <button className="icon-btn" aria-label="Export CSV" onClick={()=>ctx.exportData('csv')}><Download size={20}/></button></div></header>
     <Switch ctx={ctx}/>

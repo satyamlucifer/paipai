@@ -52,10 +52,19 @@ export function parseStatement(text:string,columns:Columns,account:string,format
   });
 }
 const inward=(t:Transaction)=>['income','refund','settle_up'].includes(t.kind);
-/** Suggestions never suppress an entry. Same amount/time alone is deliberately insufficient for automatic merging. */
+/** Bank reference numbers in a description: 9 to 18 digits standing alone, as in bank alerts. */
+export const referencesIn=(text:string)=>[...text.matchAll(/(?<!\d)\d{9,18}(?!\d)/g)].map(m=>m[0]);
+const sameReference=(row:StatementRow,t:Transaction)=>!!t.bankReference&&(t.bankReference===row.reference||referencesIn(row.description).includes(t.bankReference));
+/** Suggestions never suppress an entry. Same amount/time alone is deliberately insufficient for automatic merging, and a
+ *  different reference in the Reference column proves a different payment. */
 export function statementMatches(row:StatementRow,data:Snapshot):Transaction[]{
   return data.transactions.filter(t=>!t.deleted&&t.amount===row.amount&&
     ((t.account===row.account&&inward(t)===(row.direction==='credit'))||(['transfer','card_payment'].includes(t.kind)&&t.destination===row.account&&row.direction==='credit'))&&
-    Math.abs(Date.parse(t.date)-Date.parse(row.date))<=3*864e5)
-    .sort((a,b)=>Number(b.bankReference===row.reference&&!!row.reference)-Number(a.bankReference===row.reference&&!!row.reference)||a.id.localeCompare(b.id));
+    Math.abs(Date.parse(t.date)-Date.parse(row.date))<=3*864e5&&!(row.reference&&t.bankReference&&t.bankReference!==row.reference))
+    .sort((a,b)=>Number(sameReference(row,b))-Number(sameReference(row,a))||a.id.localeCompare(b.id));
+}
+/** Possible matches start as Skip so nothing counts twice by accident; the same bank reference starts as Link. */
+export function suggestedDecision(row:StatementRow,matches:Transaction[]):{decision:'add'|'link'|'skip';matchId:string}{
+  const top=matches[0];
+  return {decision:!top?'add':sameReference(row,top)?'link':'skip',matchId:top?.id||''};
 }

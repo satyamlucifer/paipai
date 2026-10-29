@@ -7,6 +7,7 @@ import { defaultPersonal, effectiveCategories, insights, spending } from '@/lib/
 import type { Ctx } from '../tracker';
 import { Bar, CatIcon, inflow, kindLabel, money, monthName, neutralKind, shortDate } from '../ui/kit';
 import { BudgetSheet } from '../ui/screens';
+import { DuplicatesNotice } from '../ui/duplicates';
 import { BarList, Columns, SpendLine } from './charts';
 
 export interface TxFilter {category?:string}
@@ -114,7 +115,7 @@ export function Transactions({ctx,query,setQuery,filter}:{ctx:Ctx;query:string;s
   const select=(label:string,value:string,set:(v:string)=>void,values:string[],name:(v:string)=>string=v=>v)=>
     <label className="filter"><span className="sr-only">{label}</span><select aria-label={label} value={value} onChange={e=>set(e.target.value)}><option value="all">{label}: all</option>{values.map(v=><option key={v} value={v}>{name(v)}</option>)}</select></label>;
   const filtered=kind!=='all'||category!=='all'||account!=='all'||tag!=='all'||!!q;
-  return <div className="dstack">
+  return <div className="dstack"><DuplicatesNotice ctx={ctx}/>
     <div className="filters">
       {select('Type',kind,setKind,options(t=>[t.kind]),k=>kindLabel[k])}
       {select('Category',category,setCategory,options(t=>[t.category||'']))}

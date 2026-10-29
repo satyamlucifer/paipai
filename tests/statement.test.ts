@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseStatement, readCsv, statementMatches } from '../src/imports/statement';
+import { parseStatement, readCsv, referencesIn, statementMatches, suggestedDecision } from '../src/imports/statement';
 import { applyLocalChange, emptySnapshot, validateSnapshot } from '../src/lib/mobile-store';
 import { postingsFor } from '../src/lib/ledger';
 import { mergeDoc, validateRecord } from '../src/lib/sync';
@@ -63,5 +63,18 @@ describe('statement decisions',()=>{
     expect(postingsFor(transfer.transactions[0]).reduce((n,p)=>n+p.amount,0)).toBe(0);
     expect(statementMatches({...credit,account:'Other bank',direction:'debit'},transfer)).toHaveLength(1);
     expect(()=>applyLocalChange(emptySnapshot(),save([item(credit)]))).toThrow(/type/);
+  });
+});
+
+describe('statement references',()=>{
+  it('reads bank reference numbers from descriptions and pre-selects Link only for an exact reference',()=>{
+    expect(referencesIn('Payment 412345678901 to Raja, slip 98765, card 4000123412341234567890')).toEqual(['412345678901']);
+    const data=applyLocalChange(emptySnapshot(),{action:'save',id:'m1',date:'2026-10-28',description:'Groceries',amount:'450',kind:'expense',category:'Grocery',account:'Bank account',oneTime:false,bankReference:'412345678901'});
+    const decide=(line:string)=>{const [row]=parse(header+line);return suggestedDecision(row,statementMatches(row,data));};
+    expect(decide('2026-10-28,Groceries,450,,412345678901')).toEqual({decision:'link',matchId:'m1'});
+    expect(decide('2026-10-28,Paid 412345678901 for groceries,450,,')).toEqual({decision:'link',matchId:'m1'});
+    expect(decide('2026-10-29,Groceries,450,,')).toEqual({decision:'skip',matchId:'m1'});
+    expect(decide('2026-10-28,Groceries,450,,512345678901')).toEqual({decision:'add',matchId:''}); // a different reference is a different payment
+    expect(decide('2026-10-28,Rent,9000,,')).toEqual({decision:'add',matchId:''});
   });
 });

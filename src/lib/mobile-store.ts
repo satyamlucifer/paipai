@@ -2,6 +2,7 @@ import { personalSchema, defaultCategories, defaultPersonal, personalActions, up
 import { z } from 'zod';
 import { parseMoney, peopleOf, postingsFor, type Category, type Transaction } from './ledger';
 import { statementMatches, statementRowSchema } from '../imports/statement';
+import { possibleDuplicates } from './duplicates';
 import { makeTransaction } from './validation';
 import { defaultCapture, fingerprint, type CaptureState } from '../capture/sms';
 
@@ -21,7 +22,7 @@ const transactionSchema=z.object({
   destination:z.string(),person:z.string().nullable(),note:z.string(),source:z.string(),confidence:z.string(),
   lateNight:z.boolean(),fee:amountSchema,paidVia:z.string(),deleted:z.boolean().optional(),reviewReasons:z.array(z.string()),
 });
-export const extendedTransactionSchema=transactionSchema.extend({bankReference:z.string().max(120).optional(),updatedAt:z.number().int().min(0).optional(),item:z.string().max(120).optional(),location:z.string().max(80).optional(),tags:z.array(z.string().max(60)).max(12).optional(),scope:z.enum(['personal','business']).optional(),incomeStream:z.string().max(100).optional(),essential:z.boolean().optional(),captureId:z.string().regex(fingerprint).optional(),splitWith:z.array(z.string().min(1).max(40)).max(19).optional(),payeeId:z.string().min(1).max(200).optional()});
+export const extendedTransactionSchema=transactionSchema.extend({bankReference:z.string().max(120).optional(),keepSeparate:z.array(z.string().min(1).max(100)).max(50).optional(),updatedAt:z.number().int().min(0).optional(),item:z.string().max(120).optional(),location:z.string().max(80).optional(),tags:z.array(z.string().max(60)).max(12).optional(),scope:z.enum(['personal','business']).optional(),incomeStream:z.string().max(100).optional(),essential:z.boolean().optional(),captureId:z.string().regex(fingerprint).optional(),splitWith:z.array(z.string().min(1).max(40)).max(19).optional(),payeeId:z.string().min(1).max(200).optional()});
 export const snapshotSchema=z.object({version:z.union([z.literal(1),z.literal(2)]).optional(),personal:personalSchema.optional(),imports:z.object({seen:z.array(z.string().regex(fingerprint)).max(100000)}).optional(),
   capture:z.object({since:dateSchema,seen:z.array(z.string().regex(fingerprint)).max(100000),accounts:z.record(z.string().regex(/^XX\d{3,4}$/),z.string().min(1).max(100))}).optional(),transactions:z.array(extendedTransactionSchema),
   categories:z.array(z.object({name:z.string().min(1),group:z.string().min(1),kind:z.enum(['expense','savings','income']),monthly_budget_paise:amountSchema,legacy_names:z.array(z.string())})),
@@ -119,6 +120,17 @@ export function applyLocalChange(current:Snapshot,input:unknown,now=Date.now()):
     }
     if(seen.size>100000)throw new Error('Import history is full. Export a backup before continuing.');
     data.imports={seen:[...seen]};
+  }else if(action==='merge-duplicate') {
+    // One payment recorded twice: keep the chosen entry, give it the other's bank details, move the other to Recently deleted.
+    const r=z.object({keep:z.string(),drop:z.string()}).parse(input);
+    const keep=data.transactions.find(t=>t.id===r.keep&&!t.deleted),drop=data.transactions.find(t=>t.id===r.drop&&!t.deleted);
+    if(!keep||!drop||keep===drop||!possibleDuplicates([keep,drop]).length)throw new Error('These entries are not the same payment. Nothing was changed.');
+    keep.bankReference||=drop.bankReference;keep.payeeId||=drop.payeeId;keep.captureId||=drop.captureId;
+    keep.tags=[...new Set([...(keep.tags||[]),...(drop.tags||[])])];keep.updatedAt=now;drop.deleted=true;drop.updatedAt=now;
+  }else if(action==='keep-separate') {
+    const ids=z.object({ids:z.tuple([z.string(),z.string()])}).parse(input).ids,[a,b]=ids.map(id=>data.transactions.find(t=>t.id===id));
+    if(!a||!b||a===b)throw new Error('Transaction not found.');
+    for(const [t,other] of [[a,b],[b,a]]){t.keepSeparate=[...new Set([...(t.keepSeparate||[]),other.id])];t.updatedAt=now;}
   }else if(action.startsWith('capture-')) {
     // SMS handling is atomic: a failure anywhere leaves the clone, and the saved data, untouched.
     const cap:CaptureState=structuredClone(data.capture||defaultCapture()),seen=new Set(cap.seen);

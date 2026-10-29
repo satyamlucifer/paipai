@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { parseStatement, readCsv, statementMatches, type Columns, type DateFormat, type StatementRow } from '@/imports/statement';
+import { parseStatement, readCsv, statementMatches, suggestedDecision, type Columns, type DateFormat, type StatementRow } from '@/imports/statement';
 import { defaultAccounts, type Kind } from '@/lib/ledger';
 import { suggestCategory } from '@/lib/personal';
 import { chooseBackupFile, isPhoneApp, saveExport } from '@/lib/client-data';
@@ -17,7 +17,7 @@ export function StatementPage({ctx}:{ctx:Ctx}){
     const all=parseStatement(text,columns,account,format),seen=new Set(ctx.data.imports?.seen||[]),fresh=all.filter(r=>!seen.has(r.key));
     const next:Record<string,Choice>={};
     for(const row of fresh){const matches=statementMatches(row,ctx.data),kind=row.direction==='debit'?'expense':'income';
-      next[row.key]={decision:matches.length?'skip':'add',matchId:matches[0]?.id||'',kind,category:suggestCategory(row.description,ctx.data.transactions,ctx.data.categories,kind)||'',destination:''};}
+      next[row.key]={...suggestedDecision(row,matches),kind,category:suggestCategory(row.description,ctx.data.transactions,ctx.data.categories,kind)||'',destination:''};}
     setRows(fresh);setChoices(next);setError('');const left=all.length-fresh.length;setDone(`${fresh.length} row${fresh.length===1?'':'s'} to review.${left?` ${left} already imported, left out.`:''}`);
   }catch(e){setError((e as Error).message);}}
   function patch(key:string,value:Partial<Choice>){setChoices(c=>({...c,[key]:{...c[key],...value}}));}
@@ -41,7 +41,7 @@ export function StatementPage({ctx}:{ctx:Ctx}){
       <button className="btn primary block" disabled={ctx.busy||!account.trim()} onClick={preview}>Preview statement</button>
     </section>}
     {error&&<p className="banner error" role="alert">{error}</p>}{done&&<p className="banner" role="status">{done}</p>}
-    {!!rows.length&&<><p className="foot-note">Possible matches start as Skip. Choose Link to count a payment once, Add for a separate payment, or Skip to remember it without adding. Check salary, refunds, own-account transfers and credit-card bills carefully.</p>
+    {!!rows.length&&<><p className="foot-note">Rows with the same bank reference as an entry start as Link; other possible matches start as Skip. Choose Link to count a payment once, Add for a separate payment, or Skip to remember it without adding. Check salary, refunds, own-account transfers and credit-card bills carefully.</p>
       <div className="stack">{rows.map(row=>{const c=choices[row.key],matches=statementMatches(row,ctx.data),catKind=c.kind==='refund'?'expense':c.kind,categorized=['expense','income','refund','savings'].includes(c.kind);
         return <article className="card setup" key={row.key} aria-label={`Statement row ${row.line}`}><div className="spread"><h3>{row.description}</h3><b>{row.direction==='credit'?'+':'−'}{money(row.amount)}</b></div><p>{row.date} · {row.account}{row.reference?` · Ref ${row.reference}`:''}</p>
           <label className="field"><span>Decision</span><select value={c.decision} onChange={e=>patch(row.key,{decision:e.target.value as Choice['decision']})}><option value="add">Add as a separate entry</option>{matches.length>0&&<option value="link">Link to an existing entry</option>}<option value="skip">Skip this row</option></select></label>
