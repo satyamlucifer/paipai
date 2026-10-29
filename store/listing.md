@@ -2,14 +2,14 @@
 
 Copy-paste text for Play Console, plus the answers for each declaration. Images come from `npm run store:images` (made-up data, never your ledger) and land in `store/images/`.
 
-## Release 0.8.0 (closed testing)
+## Release 0.9.0 (closed testing)
 
 - Bundle: `android/app/build/outputs/bundle/standardRelease/app-standard-release.aab` (`npm run android:aab`), signed with the upload key in `~/.android-keys/` (SHA-1 `87:FB:63:2A:90:B3:78:A9:50:18:59:D7:78:F9:A4:32:95:4E:79:6B`).
-- Package name: `app.paipai` · version 0.8.0 (code 8) · standard build: internet for optional sign-in and sync; no SMS permission.
+- Package name: `app.paipai` · version 0.9.0 (code 9) · standard build: internet for optional sign-in and sync; no SMS permission.
 - Signing: choose **Google-generated app signing key** (Play App Signing).
 - Release notes (en-US):
 
-  > First test release. Add expenses in seconds, share a bank SMS to fill one in, import a bank statement CSV and review possible duplicates. Budgets, insights, people and splits. Sign in with Google to sync with the web app at paipai-web.vercel.app.
+  > First test release. Add expenses in seconds, share a bank SMS to fill one in, import a bank statement CSV and review possible duplicates, and see your net worth with mutual funds at the day’s NAV. Budgets, insights, people and splits. Sign in with Google to sync with the web app at paipai-web.vercel.app.
 
 ## Store listing
 
@@ -76,7 +76,7 @@ Made in India, for the way we pay.
 
 **Google sign-in is implemented now.** Do not use the former “no account / no internet / no data collected” answers. Account-deletion URL: `https://getpaipai.vercel.app/delete-account` (must be live). Review the exact collection types, purposes and sharing classifications against the release and its SDKs. References: [Google’s account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111), [financial features declaration](https://support.google.com/googleplay/android-developer/answer/13849271). These are draft release notes, not evidence of Google approval.
 
-### Data safety answers (0.8.0)
+### Data safety answers (0.9.0)
 
 - Collects or shares required user data types: **Yes**. Encrypted in transit: **Yes**. Users can request deletion: **Yes**, in the app, on the web, and at https://getpaipai.vercel.app/delete-account.
 - Every type below is **collected, not shared**, and **optional** (the phone app works without an account). Purposes: **App functionality** and **Account management**.

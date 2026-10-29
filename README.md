@@ -93,3 +93,16 @@ One Vercel project (`paipai`, deployed from `main` on GitHub) serves both addres
 - `npm run check:deployment -- https://paipai-web.vercel.app` checks the live API. The Vercel CLI uploads ignore only `.vercelignore` (not `.gitignore`), which keeps local data and keys out of manual deploys.
 
 Android 0.7.0 requests portrait orientation and uses the current PaiPai mark for the launcher, shortcut, native splash and UI loading screen. New phone users see a sign-in prompt; continuing offline leaves a persistent account action on app pages. The production API origin is `https://paipai-web.vercel.app`, overridable with `PAIPAI_API` for development.
+
+## Local database (Neon `dev` branch)
+
+`.env.local` points at Neon's `dev` branch: the same tables as production, none of its data, never expires. Production's connection lines live in the git-ignored `.env.neon-production`, which Next never loads. Apply a migration to production deliberately, after testing it on dev:
+
+```sh
+npm run db:migrate                                                       # dev (from .env.local)
+env $(grep -v '^#' .env.neon-production | xargs) npm run db:migrate      # production, on purpose
+```
+
+## Portfolio
+
+Mutual funds are valued with AMFI's daily NAV file (`/api/funds`, public, cached 6 hours per server instance; `src/lib/amfi.ts` finds columns by header name). Other assets are valued by the user. Units × NAV is computed in BigInt and rounded half up to the paisa (`src/lib/portfolio.ts`). Reading CAS PDFs (CAMS/KFintech, NSDL/CDSL) waits for real samples, like SMS formats.
