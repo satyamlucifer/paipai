@@ -10,7 +10,7 @@ export default function Privacy(){
     <Header/>
     <main className="wrap doc">
       <h1>Privacy policy</h1>
-      <p className="updated">Last updated 30 October 2026</p>
+      <p className="updated">Last updated 29 October 2026</p>
       <p>PaiPai is an expense tracker for Android and the web, made by an independent developer in India. This policy explains what PaiPai collects, why, where it is kept, and how to delete it. Questions: <Mail/>.</p>
 
       <div className="short"><h2>The short version</h2><ul>
