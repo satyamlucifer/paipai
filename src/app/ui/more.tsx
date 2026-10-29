@@ -104,7 +104,7 @@ function PeoplePage({ctx}:{ctx:Ctx}){
   const s=summarize(ctx.data.transactions,ctx.data.categories,ctx.month).shared;
   return <><section className="hero small"><div className="hero-top"><span>Net with people · {monthName(ctx.month)}</span></div><span className="amount-big">{money(s.net)}</span><p className="hero-note">{money(s.fronted)} you paid for others − {money(s.received)} received</p></section>
     {!Object.keys(s.people).length&&<Empty icon={<Users size={26}/>} title="No splits this month" text="When you add an expense, choose who you split it with. Settle-ups from them show here too."/>}
-    <div className="card list">{Object.keys(s.people).map(p=>{const v=s.people[p]||0;return <div className="payee" key={p}><span className="avatar sm">{p[0]}</span><span className="row-main"><strong>{p}</strong><small>{v<0?'Has paid you more':v>0?'Owes you, per these records':'Settled'}</small></span><b className={`tabular ${v<0?'in':''}`}>{money(Math.abs(v))}</b></div>;})}</div>
+    {Object.keys(s.people).length>0&&<div className="card list">{Object.keys(s.people).map(p=>{const v=s.people[p]||0;return <div className="payee" key={p}><span className="avatar sm">{p[0]}</span><span className="row-main"><strong>{p}</strong><small>{v<0?'Has paid you more':v>0?'Owes you, per these records':'Settled'}</small></span><b className={`tabular ${v<0?'in':''}`}>{money(Math.abs(v))}</b></div>;})}</div>}
     {s.depositShare>0&&<section className="card stat-row"><div><small>Your refundable deposit share</small><b>{money(s.depositShare)}</b></div></section>}
     <p className="foot-note">Splits are equal shares. Confirm who paid for whom before asking anyone to settle.</p></>;
 }

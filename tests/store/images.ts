@@ -59,13 +59,13 @@ test('Play Store images',async({page,browser})=>{
   await open(share,'share');await share.getByRole('dialog').getByLabel('Amount').waitFor();await shot(share,'6-share-sms');
 
   // Icon and feature graphic share the launcher's vector (res/drawable/ic_wallet.xml), cropped to its visible 72dp.
-  const wallet='<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><path fill="#245C47" d="M0,0h108v108h-108z"/><path fill="none" stroke="#F1F5E9" stroke-width="4" stroke-linejoin="round" d="M32,41L70,34L70,42M33,42L75,42L75,73L33,73Q29,73 29,69L29,39Q29,35 34,34L65,29"/><path fill="#D6E4C4" d="M62,51L78,51L78,64L62,64Q59,64 59,60L59,55Q59,51 62,51"/><path fill="#245C47" d="M66,55a2.5,2.5 0,1 0,0 5a2.5,2.5 0,1 0,0 -5"/></svg>';
+  const logo='<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><path fill="#0B7A55" d="M0,0h108v108h-108z"/><g transform="translate(3.5 1) translate(55 53) scale(1.1) translate(-55 -53)"><path fill="#fff" d="M36,30.5Q36,29 37.5,29H45V74.5A4.5,4.5 0 0 1 36,74.5Z"/><path fill="none" stroke="#fff" stroke-width="9" d="M67.449,48.177A13.5,13.5 0 1 1 52.823,33.551"/><path fill="none" stroke="#FFB547" stroke-width="9" d="M57.177,31.551A13.5,13.5 0 0 1 69.449,43.823"/></g></svg>';
   const art=await browser.newPage({viewport:{width:512,height:512},deviceScaleFactor:1});
-  await art.setContent(`<body style="margin:0">${wallet.replace('<svg ','<svg width="512" height="512" ')}</body>`);await art.screenshot({path:`${out}/icon-512.png`});
+  await art.setContent(`<body style="margin:0">${logo.replace('<svg ','<svg width="512" height="512" ')}</body>`);await art.screenshot({path:`${out}/icon-512.png`});
   const home=(await fs.readFile(`${out}/1-home.jpg`)).toString('base64');
   await art.setViewportSize({width:1024,height:500});
   await art.setContent(`<body style="margin:0;font-family:system-ui,sans-serif"><div style="width:1024px;height:500px;display:flex;align-items:center;gap:56px;padding:0 64px;box-sizing:border-box;background:linear-gradient(135deg,#0B7A55,#1F4F3D);color:#F1F5E9;overflow:hidden">
-    <div style="flex:1"><div style="width:96px;height:96px;border-radius:24px;overflow:hidden">${wallet.replace('<svg ','<svg width="96" height="96" ')}</div>
+    <div style="flex:1"><div style="width:96px;height:96px;border-radius:24px;overflow:hidden">${logo.replace('<svg ','<svg width="96" height="96" ')}</div>
       <h1 style="font-size:64px;margin:28px 0 8px;letter-spacing:-1px">PaiPai</h1><p style="font-size:30px;margin:0;opacity:.92">Every rupee, accounted for.</p>
       <p style="font-size:20px;margin:18px 0 0;opacity:.75">Bank SMS to entries · budgets · insights · private</p></div>
     <img src="data:image/jpeg;base64,${home}" style="width:300px;border-radius:28px;border:8px solid #10261D;margin-top:160px;box-shadow:0 20px 50px rgba(0,0,0,.35)"></div></body>`);

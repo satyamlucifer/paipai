@@ -57,6 +57,13 @@ export default function Tracker(){
   },[tab]);
   // A tap on the payment notification opens Review, also when PaiPai is already running.
   useEffect(()=>{window.paipaiOpen=()=>{if(window.PaisaNative?.launchTarget?.()==='share')setShared(window.PaisaNative?.sharedText?.()||'');else setPage('review');};return()=>{delete window.paipaiOpen;};},[]);
+  useEffect(()=>{
+    // Back from Google's account picker or a file picker, a second tap meant for that screen can land on the page
+    // underneath (People & splits on More, for example). Ignore taps for half a second after the app resumes.
+    let quietUntil=0;const resume=()=>{quietUntil=Date.now()+500;},swallow=(e:Event)=>{if(Date.now()<quietUntil){e.preventDefault();e.stopPropagation();}};
+    window.addEventListener('paipai-resume',resume);document.addEventListener('click',swallow,true);
+    return()=>{window.removeEventListener('paipai-resume',resume);document.removeEventListener('click',swallow,true);};
+  },[]);
   const mutate=useCallback(async(payload:unknown,text:string,undo?:string)=>{
     setBusy(true);try{setData(await changeData(payload));setToast({text,undo});setError('');return true;}
     catch(e){setError((e as Error).message);return false;}finally{setBusy(false);}
