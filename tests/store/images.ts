@@ -33,10 +33,18 @@ const sms='Rs 120.00 debited from A/c XX1234 to MOMOS CORNER. UPI Ref 1234567890
 
 async function open(page:Page,target=''){
   await serveBundle(page);await page.setViewportSize({width:360,height:640});
+  // Signed in as the made-up Asha, so the images show the app in use rather than the sign-in bar.
+  const cors={'access-control-allow-origin':'https://appassets.androidplatform.net','access-control-allow-headers':'authorization, content-type','access-control-allow-methods':'GET, POST, OPTIONS'};
+  await page.route('https://paipai-web.vercel.app/**',r=>{
+    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+    const path=new URL(r.request().url()).pathname,json=(body:unknown)=>r.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify(body)});
+    if(path==='/api/auth/get-session')return json({session:{id:'demo'},user:{id:'demo',name:'Asha Rao',email:'asha@example.com',image:null}});
+    return json(path==='/api/sync'?{cursor:1,more:false,changes:[],rejected:[]}:{share:false,results:{}});
+  });
   await page.clock.setFixedTime(new Date('2026-10-29T21:00:00+05:30'));
   await page.addInitScript(({snapshot,target,sms})=>{
     window.PaisaNative={readSnapshot:()=>localStorage.getItem('ledger')||JSON.stringify(snapshot),writeSnapshot:data=>{localStorage.setItem('ledger',data);return '{"ok":true}';},exportFile:()=>{},importFile:()=>{},
-      backupStatus:()=>'{"enabled":true,"lastSuccess":"2026-10-29T09:00:00Z"}',chooseBackupFolder:()=>{},openAppSettings:()=>{},launchTarget:()=>target,sharedText:()=>sms,
+      backupStatus:()=>'{"enabled":true,"lastSuccess":"2026-10-29T09:00:00Z"}',chooseBackupFolder:()=>{},openAppSettings:()=>{},launchTarget:()=>target,sharedText:()=>sms,apiOrigin:()=>'https://paipai-web.vercel.app',readAuth:()=>'demo-session',saveAuth:()=>{},clearAuth:()=>{},
       smsStatus:()=>JSON.stringify({available:false,granted:false,asked:false,notifications:false,version:'0.6.0'})};
   },{snapshot:{version:2 as const,transactions,categories,candidates:[],analysis:{months:{}}},target,sms});
   await page.goto(appUrl);await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
@@ -59,7 +67,7 @@ test('Play Store images',async({page,browser})=>{
   await open(share,'share');await share.getByRole('dialog').getByLabel('Amount').waitFor();await shot(share,'6-share-sms');
 
   // Icon and feature graphic share the launcher's vector (res/drawable/ic_wallet.xml), cropped to its visible 72dp.
-  const logo='<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><path fill="#0B7A55" d="M0,0h108v108h-108z"/><g transform="translate(3.5 1) translate(55 53) scale(1.1) translate(-55 -53)"><path fill="#fff" d="M36,30.5Q36,29 37.5,29H45V74.5A4.5,4.5 0 0 1 36,74.5Z"/><path fill="none" stroke="#fff" stroke-width="9" d="M67.449,48.177A13.5,13.5 0 1 1 52.823,33.551"/><path fill="none" stroke="#FFB547" stroke-width="9" d="M57.177,31.551A13.5,13.5 0 0 1 69.449,43.823"/></g></svg>';
+  const logo='<svg xmlns="http://www.w3.org/2000/svg" viewBox="13 13 82 82"><path fill="#0B7A55" d="M0,0h108v108h-108z"/><g transform="translate(3.5 1) translate(55 53) scale(1.1) translate(-55 -53)"><path fill="#fff" d="M36,30.5Q36,29 37.5,29H45V74.5A4.5,4.5 0 0 1 36,74.5Z"/><path fill="none" stroke="#fff" stroke-width="9" d="M67.449,48.177A13.5,13.5 0 1 1 52.823,33.551"/><path fill="none" stroke="#FFB547" stroke-width="9" d="M57.177,31.551A13.5,13.5 0 0 1 69.449,43.823"/></g></svg>';
   const art=await browser.newPage({viewport:{width:512,height:512},deviceScaleFactor:1});
   await art.setContent(`<body style="margin:0">${logo.replace('<svg ','<svg width="512" height="512" ')}</body>`);await art.screenshot({path:`${out}/icon-512.png`});
   const home=(await fs.readFile(`${out}/1-home.jpg`)).toString('base64');

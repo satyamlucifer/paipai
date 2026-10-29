@@ -16,16 +16,18 @@ const Switch=({ctx}:{ctx:Ctx})=><MonthSwitch months={ctx.months} month={ctx.mont
 /* ---------- Home ---------- */
 export function HomeScreen({ctx}:{ctx:Ctx}){
   const {data,month}=ctx,state=personalOf(ctx),plan=state.plan,today=istToday(),current=month===today.slice(0,7);
-  const s=insights(data.transactions,month,state),pace=monthPace(s.rows,plan.ceiling,month,today),over=pace.remaining<0;
   const budgets=summarize(data.transactions,effectiveCategories(data.categories,state,month),month).budgets;
+  // As on the desktop overview: the plan's ceiling, else the sum of category budgets. With neither, nothing is "over".
+  const ceiling=plan.ceiling||budgets.filter(c=>c.group!=='Savings').reduce((n,c)=>n+c.monthly_budget_paise,0),word=plan.ceiling?'ceiling':'budget';
+  const s=insights(data.transactions,month,state),pace=monthPace(s.rows,ceiling,month,today),over=ceiling>0&&pace.remaining<0;
   const watch=budgets.filter(c=>c.group==='Everyday'&&c.monthly_budget_paise>0).map(c=>({c,st:budgetStatus(c.actual,c.monthly_budget_paise,c.group,month,today)}))
     .filter(x=>x.st.tone!=='ok').sort((a,b)=>b.c.actual/b.c.monthly_budget_paise-a.c.actual/a.c.monthly_budget_paise).slice(0,3);
   const recent=data.transactions.filter(t=>!t.deleted&&t.date.startsWith(month)).slice(0,5);
   const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'numeric',hourCycle:'h23'}).format(new Date()));
   const daily=money(Math.floor((pace.perDay||0)/100)*100); // whole rupees: an allowance shouldn't show paise
-  const note=over?`${money(-pace.remaining)} over your ${short(plan.ceiling)} ceiling`
+  const note=!ceiling?'No monthly budget yet · set one in Budgets':over?`${money(-pace.remaining)} over your ${short(ceiling)} ${word}`
     :current?`${money(pace.remaining)} left · ${daily}/day for ${pace.daysLeft} day${pace.daysLeft===1?'':'s'}`
-    :pace.daysLeft?`Not started · ${daily}/day keeps you under ${short(plan.ceiling)}`:`Finished ${money(pace.remaining)} under your ${short(plan.ceiling)} ceiling`;
+    :pace.daysLeft?`Not started · ${daily}/day keeps you under ${short(ceiling)}`:`Finished ${money(pace.remaining)} under your ${short(ceiling)} ${word}`;
   return <div className="screen">
     <header className="home-top"><div className="brand"><span className="logo"><LogoMark size={21} color="#fff"/></span>PaiPai</div><TrustChip onClick={()=>ctx.open('backup')}/></header>
     <h1 className="greet">{hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'}{ctx.cloud.account?.name?`, ${ctx.cloud.account.name.split(' ')[0]}`:''}</h1>
@@ -33,9 +35,9 @@ export function HomeScreen({ctx}:{ctx:Ctx}){
     <section className="hero" aria-label="This month">
       <div className="hero-top"><span>{current?'Spent this month':`Spent in ${monthName(month).split(' ')[0]}`}</span>{current&&<span className="pill">Day {pace.day} of {pace.total}</span>}</div>
       <Amount value={s.spent} testId="personal-spending"/>
-      <div className="hero-bar"><i className={over?'over':''} style={{width:`${plan.ceiling?Math.min(100,s.spent/plan.ceiling*100):0}%`}}/></div>
+      <div className="hero-bar"><i className={over?'over':''} style={{width:`${ceiling?Math.min(100,s.spent/ceiling*100):0}%`}}/></div>
       <p className="hero-note">{note}</p>
-      <div className="hero-stats"><div><small>Income</small><b>{short(s.income)}</b></div><div><small>Saved</small><b>{short(s.saved)}</b></div><div><small>{pace.projected!==null?'At this pace':'Ceiling'}</small><b>{short(pace.projected??plan.ceiling)}</b></div></div>
+      <div className="hero-stats"><div><small>Income</small><b>{short(s.income)}</b></div><div><small>Saved</small><b>{short(s.saved)}</b></div><div><small>{pace.projected!==null?'At this pace':ceiling?'Budget':'Spent'}</small><b>{short(pace.projected??(ceiling||s.spent))}</b></div></div>
     </section>
     <CaptureBanner ctx={ctx}/><BackupBanner ctx={ctx}/>
     {month>=plan.start&&month<=plan.end&&<Section title="Savings plan" action={<button className="link" onClick={()=>ctx.open('plan')}>Plan</button>}>
@@ -99,13 +101,13 @@ const SPEND_GROUPS=['Fixed living','Everyday','Family','Commitments'];
 export function BudgetsScreen({ctx}:{ctx:Ctx}){
   const {data,month}=ctx,state=personalOf(ctx),today=istToday(),[editing,setEditing]=useState<Category|null>(null),[showAll,setShowAll]=useState(false);
   const budgets=summarize(data.transactions,effectiveCategories(data.categories,state,month),month).budgets;
-  const s=insights(data.transactions,month,state),pace=monthPace(s.rows,state.plan.ceiling,month,today);
-  const planned=budgets.filter(c=>SPEND_GROUPS.includes(c.group)).reduce((n,c)=>n+c.monthly_budget_paise,0);
+  const planned=budgets.filter(c=>SPEND_GROUPS.includes(c.group)).reduce((n,c)=>n+c.monthly_budget_paise,0),cap=state.plan.ceiling,limit=cap||planned;
+  const s=insights(data.transactions,month,state),pace=monthPace(s.rows,limit,month,today);
   return <div className="screen">
     <header className="appbar"><h1>Budgets</h1></header><Switch ctx={ctx}/>
-    <section className="card budget-hero"><div className="spread"><div><small>Spent</small><b>{money(s.spent)}</b></div><div className="right"><small>Monthly ceiling</small><b>{money(state.plan.ceiling)}</b></div></div>
-      <Bar value={s.spent} max={state.plan.ceiling} tone={pace.remaining<0?'over':pace.projected!==null&&pace.projected>state.plan.ceiling?'warn':'brand'}/>
-      <p className="muted">{pace.projected!==null?`At this pace: ${money(Math.round(pace.projected/100)*100)} by month end. `:''}Category budgets add up to {money(planned)}{planned>state.plan.ceiling?`, ${money(planned-state.plan.ceiling)} above your ceiling. Trim them to make the ceiling real.`:'.'}</p></section>
+    <section className="card budget-hero"><div className="spread"><div><small>Spent</small><b>{money(s.spent)}</b></div><div className="right"><small>{cap?'Monthly ceiling':'Category budgets'}</small><b>{limit?money(limit):'Not set'}</b></div></div>
+      {limit>0&&<Bar value={s.spent} max={limit} tone={pace.remaining<0?'over':pace.projected!==null&&pace.projected>limit?'warn':'brand'}/>}
+      <p className="muted">{pace.projected!==null?`At this pace: ${money(Math.round(pace.projected/100)*100)} by month end. `:''}{!limit?'No budgets yet: tap a category below to set one.':cap?<>Category budgets add up to {money(planned)}{planned>cap?`, ${money(planned-cap)} above your ceiling. Trim them to make the ceiling real.`:'.'}</>:'Set a ceiling in Savings plan to cap the whole month.'}</p></section>
     {[...SPEND_GROUPS,'Savings'].map(group=>{const cats=budgets.filter(c=>c.group===group&&(showAll||c.monthly_budget_paise>0||c.actual!==0));if(!cats.length)return null;
       const spent=cats.reduce((n,c)=>n+c.actual,0),budget=cats.reduce((n,c)=>n+c.monthly_budget_paise,0);
       return <Section key={group} title={group==='Savings'?'Savings goals':group} action={<span className="muted tabular">{money(spent)} / {money(budget)}</span>}><div className="card list">{cats.map(c=><BudgetRow key={c.name} c={c} month={month} onClick={()=>setEditing(c)}/>)}</div></Section>;})}
