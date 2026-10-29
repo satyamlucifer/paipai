@@ -40,14 +40,14 @@ export function HomeScreen({ctx}:{ctx:Ctx}){
       <div className="hero-stats"><div><small>Income</small><b>{short(s.income)}</b></div><div><small>Saved</small><b>{short(s.saved)}</b></div><div><small>{pace.projected!==null?'At this pace':ceiling?'Budget':'Spent'}</small><b>{short(pace.projected??(ceiling||s.spent))}</b></div></div>
     </section>
     <CaptureBanner ctx={ctx}/><BackupBanner ctx={ctx}/>
-    {month>=plan.start&&month<=plan.end&&<Section title="Savings plan" action={<button className="link" onClick={()=>ctx.open('plan')}>Plan</button>}>
-      <div className="card rings">{([['RD',s.rd,plan.rd],['SIP',s.sip,plan.sip],['Emergency',s.emergency,s.plannedEmergency]] as [string,number,number][]).map(([label,v,goal])=><div key={label}>
-        <Ring value={v} max={goal} size={66} stroke={7} tone="green"><b>{goal?Math.round(Math.min(1,v/goal)*100):0}%</b></Ring><strong>{label}</strong><small>{short(v)} of {short(goal)}</small></div>)}</div></Section>}
     {watch.length>0&&<Section title="Watch these" action={<button className="link" onClick={()=>ctx.go('budgets')}>Budgets</button>}><div className="card list">{watch.map(({c,st})=><div className="watch" key={c.name}>
       <CatIcon category={c.name}/><span className="budget-main"><span className="spread"><strong>{c.name}</strong><span className="tabular">{money(c.actual)} <small>/ {money(c.monthly_budget_paise)}</small></span></span>
       <Bar value={c.actual} max={c.monthly_budget_paise} tone={st.tone}/><small className={`note ${st.tone}`}>{st.tone==='over'?`${money(c.actual-c.monthly_budget_paise)} over budget`:`On pace for ${money(st.projected||0)}`}</small></span></div>)}</div></Section>}
     <Section title="Recent" action={recent.length?<button className="link" onClick={()=>ctx.go('activity')}>See all</button>:undefined}>{recent.length?<div className="card list">{recent.map(t=><TxRow key={t.id} t={t} onClick={()=>ctx.edit(t)}/>)}</div>
       :<Empty icon={<ReceiptText size={26}/>} title="Nothing recorded yet" text="Tap + to add your first expense, or turn on SMS capture." />}</Section>
+    {month>=plan.start&&month<=plan.end&&(plan.rd>0||plan.sip>0||s.plannedEmergency>0)&&<Section title="Savings plan" action={<button className="link" onClick={()=>ctx.open('plan')}>Plan</button>}>
+      <div className="card rings">{([['RD',s.rd,plan.rd],['SIP',s.sip,plan.sip],['Emergency',s.emergency,s.plannedEmergency]] as [string,number,number][]).map(([label,v,goal])=><div key={label}>
+        <Ring value={v} max={goal} size={66} stroke={7} tone="green"><b>{goal?Math.round(Math.min(1,v/goal)*100):0}%</b></Ring><strong>{label}</strong><small>{short(v)} of {short(goal)}</small></div>)}</div></Section>}
     <HabitsToday ctx={ctx}/>
     <p className="foot-note"><Lock size={13}/>{isPhoneApp()?'Stored on this phone':'Stored in this browser'}{ctx.cloud.account?' · synced to your account':''}</p>
   </div>;

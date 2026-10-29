@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { FileUp } from 'lucide-react';
 import { parseStatement, readCsv, statementMatches, suggestedDecision, type Columns, type DateFormat, type StatementRow } from '@/imports/statement';
 import { defaultAccounts, type Kind } from '@/lib/ledger';
 import { suggestCategory } from '@/lib/personal';
@@ -10,8 +11,9 @@ import { kindLabel, money } from './kit';
 type Choice={decision:'add'|'link'|'skip';matchId:string;kind:Kind;category:string;destination:string};
 export function StatementPage({ctx}:{ctx:Ctx}){
   const [text,setText]=useState(''),[headers,setHeaders]=useState<string[]>([]),[columns,setColumns]=useState<Columns>({date:0,description:1,debit:2,credit:3,reference:4});
-  const [account,setAccount]=useState(''),[format,setFormat]=useState<DateFormat>('ISO'),[rows,setRows]=useState<StatementRow[]>([]),[choices,setChoices]=useState<Record<string,Choice>>({}),[error,setError]=useState(''),[done,setDone]=useState('');
+  const [dragging,setDragging]=useState(false),[account,setAccount]=useState(''),[format,setFormat]=useState<DateFormat>('ISO'),[rows,setRows]=useState<StatementRow[]>([]),[choices,setChoices]=useState<Record<string,Choice>>({}),[error,setError]=useState(''),[done,setDone]=useState('');
   const accounts=[...new Set([...defaultAccounts,...ctx.data.transactions.flatMap(t=>[t.account,t.destination]).filter(Boolean)])];
+  async function pick(file?:File){if(!file)return;if(file.size>1_000_000){setError('Choose a CSV under 1 MB.');return;}load(await file.text());}
   function load(value:string){try{const grid=readCsv(value);setHeaders(grid[0]);setText(value);setRows([]);setDone('');setError('');}catch(e){setError((e as Error).message);}}
   function preview(){try{
     const all=parseStatement(text,columns,account,format),seen=new Set(ctx.data.imports?.seen||[]),fresh=all.filter(r=>!seen.has(r.key));
@@ -26,12 +28,13 @@ export function StatementPage({ctx}:{ctx:Ctx}){
     if(await ctx.mutate({action:'statement-import',items},'Statement review saved')){setRows([]);setDone('Saved. Added entries are editable in Activity. Linked rows keep your existing categories and splits.');}
   }
   return <div className="statement-import">
-    <section className="card setup"><h2>Import a bank statement</h2><p>Choose a CSV with a header row, dates, descriptions and separate debit/credit columns in rupees. Map the columns, then review every row before saving.</p>
-      <p className="muted">The CSV is read on this device. Only entries you save sync when signed in. Credits can be income, refunds or transfers; card repayments and savings are not spending.</p>
-      <button className="btn ghost" onClick={()=>saveExport('paipai-statement-template.csv','text/csv','Date,Description,Debit,Credit,Reference\r\n2026-10-28,Example grocery,450,,EXAMPLE001\r\n')}>Download CSV template</button>
-      {isPhoneApp()?<button className="btn primary" onClick={async()=>{try{const value=await chooseBackupFile();if(value)load(value);}catch(e){setError((e as Error).message);}}}>Choose statement CSV</button>:<label className="field"><span>Statement CSV</span><input type="file" accept=".csv,text/csv" onChange={async e=>{const file=e.target.files?.[0];if(file){if(file.size>1_000_000){setError('Choose a CSV under 1 MB.');return;}load(await file.text());}}}/></label>}
-      <label className="field"><span>Or paste CSV</span><textarea aria-label="Paste statement CSV" rows={4} maxLength={1000000} value={text} onChange={e=>{setText(e.target.value);setHeaders([]);setRows([]);setDone('');}}/></label>
-      <button className="btn ghost" disabled={!text.trim()} onClick={()=>load(text)}>Read CSV columns</button>
+    <section className="card setup"><h2>Import a bank statement</h2><p>Download your statement from net banking as a CSV and choose it here. You check every row before it is added, and PaiPai flags payments you already have.</p>
+      {isPhoneApp()?<button className="btn primary" onClick={async()=>{try{const value=await chooseBackupFile();if(value)load(value);}catch(e){setError((e as Error).message);}}}>Choose statement CSV</button>:<label className={`drop${dragging?' over':''}`} onDragOver={e=>{e.preventDefault();setDragging(true);}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);pick(e.dataTransfer.files[0]);}}>
+        <FileUp size={22}/><strong>Drop your statement CSV here</strong><small>or click to choose a file</small>
+        <input type="file" accept=".csv,text/csv" className="sr-only" aria-label="Statement CSV" onChange={e=>pick(e.target.files?.[0])}/></label>}
+      <p className="muted">Read on this device. The CSV needs a header row and separate debit and credit columns. <button type="button" className="link" onClick={()=>saveExport('paipai-statement-template.csv','text/csv','Date,Description,Debit,Credit,Reference\r\n2026-10-28,Example grocery,450,,EXAMPLE001\r\n')}>Get a template</button></p>
+      <details className="paste-csv"><summary>Paste CSV text instead</summary><label className="field"><span>CSV text</span><textarea aria-label="Paste statement CSV" rows={4} maxLength={1000000} value={text} onChange={e=>{setText(e.target.value);setHeaders([]);setRows([]);setDone('');}}/></label>
+      <button className="btn ghost block" disabled={!text.trim()} onClick={()=>load(text)}>Read CSV columns</button></details>
     </section>
     {!!headers.length&&!rows.length&&<section className="card setup"><h3>Map your statement</h3>
       <label className="field"><span>Statement account</span><input list="statement-accounts" value={account} maxLength={100} placeholder="ICICI Savings ••1234" onChange={e=>setAccount(e.target.value)}/></label>

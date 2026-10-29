@@ -22,7 +22,7 @@ h1,h2,h3,p{margin:0}
 .spread{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .right{text-align:right}
 .stack{display:grid;gap:12px}
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.grid-2 input{min-width:0}
 .in{color:var(--green)!important}
 
 /* ---------- App frame ---------- */
@@ -412,3 +412,18 @@ a.side-brand{color:inherit;text-decoration:none}
 .dup-option.on{border-color:var(--brand);background:var(--brand-soft)}
 .dup-option input{accent-color:var(--brand);width:18px;height:18px;margin:0;flex:none}
 .dup-option .row-main{flex:1;min-width:0;display:grid}.dup-option small{color:var(--muted);font-size:12.5px}
+
+/* Import statement: the paste option stays folded away under the main action. */
+.paste-csv{margin-top:4px}.paste-csv summary{cursor:pointer;color:var(--brand);font-weight:650;font-size:14px;padding:6px 0}
+.paste-csv[open] summary{margin-bottom:8px}
+
+/* Desktop: budget rows without a budget fold away; category groups flow into two columns. */
+.desk .fold{margin:8px 16px 16px;width:auto}
+.desk .page-body:has(.cat-page){max-width:1100px}
+.desk .cat-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;align-items:start}
+.desk .cat-page>.card:first-child{grid-column:1/-1;max-width:540px}
+
+/* Import statement on the web: a drop zone instead of the browser's raw file button. */
+.drop{display:grid;justify-items:center;gap:4px;padding:22px 16px;border:1.5px dashed #b9cfc3;border-radius:14px;background:var(--surface-2);color:var(--ink-2);text-align:center;cursor:pointer;transition:background .15s,border-color .15s}
+.drop:hover,.drop.over{border-color:var(--brand);background:var(--brand-soft)}.drop:focus-within{outline:2px solid var(--brand);outline-offset:2px}
+.drop svg{color:var(--brand)}.drop strong{font-size:14.5px}.drop small{color:var(--muted);font-size:12.5px}

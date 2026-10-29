@@ -20,22 +20,22 @@ export function MoreScreen({ctx}:{ctx:Ctx}){
     <header className="appbar"><h1>More</h1></header>
     <button className="card profile tap" onClick={()=>ctx.open('account')}><span className="avatar">{ctx.cloud.account?(ctx.cloud.account.name||ctx.cloud.account.email)[0]?.toUpperCase():'₹'}</span>
       <div><strong>{ctx.cloud.account?.name||'Account & sync'}</strong><small>{ctx.cloud.account?syncLine(ctx.cloud):'Sign in to back up and sync'}</small></div><ChevronRight size={18}/></button>
-    <Section title="Capture"><div className="card list"><Row icon={<MessageSquareText size={20}/>} tone="green" title="Review & SMS capture" badge={pending||undefined} onClick={()=>ctx.open('review')}
-      sub={!sms.supported?(isPhoneApp()?'Share or paste bank SMS':'Paste bank SMS text'):sms.granted?`Capture on · ${pending} to review`:sms.blocked?'Blocked by Android · tap to fix':'Off · tap to set up'}/></div></Section>
+    <Section title="Add payments"><div className="card list"><Row icon={<MessageSquareText size={20}/>} tone="green" title="Review & SMS capture" badge={pending||undefined} onClick={()=>ctx.open('review')}
+      sub={!sms.supported?(isPhoneApp()?'Share or paste bank SMS':'Paste bank SMS text'):sms.granted?`Capture on · ${pending} to review`:sms.blocked?'Blocked by Android · tap to fix':'Off · tap to set up'}/>
+      <Row icon={<FileUp size={20}/>} tone="blue" title="Import statement" sub="From your bank's CSV, checked for duplicates" onClick={()=>ctx.open('statement')}/></div></Section>
     <Section title="Track"><div className="card list">
       <Row icon={<Footprints size={20}/>} tone="teal" title="Habits & tasks" sub={`${state.habits.filter(h=>!h.archived).length} habits · ${state.tasks.filter(t=>!t.done).length} open tasks`} onClick={()=>ctx.open('habits')}/>
       <Row icon={<Briefcase size={20}/>} tone="blue" title="Income & business" sub="Salary, freelance and sales streams" onClick={()=>ctx.open('income')}/>
       <Row icon={<Users size={20}/>} tone="amber" title="People & splits" sub={peopleOf(ctx.data.transactions).join(', ')||'Split bills and see who owes you'} onClick={()=>ctx.open('people')}/></div></Section>
     <Section title="Plan"><div className="card list">
-      <Row icon={<Target size={20}/>} tone="green" title="Savings plan" sub={`${money(state.plan.ceiling)} ceiling · ${monthName(state.plan.start,'short')} – ${monthName(state.plan.end,'short')}`} onClick={()=>ctx.open('plan')}/>
+      <Row icon={<Target size={20}/>} tone="green" title="Savings plan" sub={state.plan.ceiling||state.plan.rd||state.plan.sip?`${money(state.plan.ceiling)} ceiling · ${monthName(state.plan.start,'short')} – ${monthName(state.plan.end,'short')}`:'Not set up · a monthly ceiling and savings goals'} onClick={()=>ctx.open('plan')}/>
       <Row icon={<Tag size={20}/>} tone="purple" title="Categories" sub={`${ctx.data.categories.length} categories`} onClick={()=>ctx.open('categories')}/></div></Section>
     <Section title="Data & privacy"><div className="card list">
-      <Row icon={<FileUp size={20}/>} title="Import statement" sub="Review CSV rows and link duplicate payments" onClick={()=>ctx.open('statement')}/>
       <Row icon={<ShieldCheck size={20}/>} tone={backup.protected?'green':'amber'} title="Backup & restore" sub={!isPhoneApp()?'Export a JSON copy any time':backup.protected?`Last copy ${backup.lastSuccess?new Date(backup.lastSuccess).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'pending'}`:'Not protected yet'} onClick={()=>ctx.open('backup')}/>
       <Row icon={<Download size={20}/>} title="Export this month (CSV)" right={null} onClick={()=>ctx.exportData('csv')}/>
       <Row icon={<Trash2 size={20}/>} title="Recently deleted" sub={`${deleted} entr${deleted===1?'y':'ies'}`} onClick={()=>ctx.open('deleted')}/>
       <Row icon={<Lock size={20}/>} title="Privacy" sub="What PaiPai can and cannot access" onClick={()=>ctx.open('privacy')}/></div></Section>
-    <p className="version">PaiPai {smsStatus().version||'web'} · Your money, kept on your device</p>
+    <p className="version">PaiPai {smsStatus().version||'web'} · Your money, private to you</p>
   </div>;
 }
 
@@ -126,10 +126,10 @@ function PlanPage({ctx}:{ctx:Ctx}){
 const GROUPS=['Everyday','Fixed living','Family','Commitments','Savings','Income'];
 function CategoriesPage({ctx}:{ctx:Ctx}){
   const [name,setName]=useState(''),[group,setGroup]=useState('Everyday');
-  return <><section className="card"><label className="field"><span>New category</span><input aria-label="New category" maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Food / Vegetables"/></label>
+  return <div className="cat-page"><section className="card"><label className="field"><span>New category</span><input aria-label="New category" maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Food / Vegetables"/></label>
     <label className="field"><span>Group</span><select aria-label="Group" value={group} onChange={e=>setGroup(e.target.value)}>{GROUPS.map(g=><option key={g}>{g}</option>)}</select></label>
     <button className="btn primary block" disabled={ctx.busy||!name.trim()} onClick={async()=>{if(await ctx.mutate({action:'category',name,group},'Category added'))setName('');}}>Add category</button></section>
-    {GROUPS.map(g=><Section key={g} title={g}><div className="card list">{ctx.data.categories.filter(c=>c.group===g).map(c=><div className="payee" key={c.name}><CatIcon category={c.name} kind={c.kind}/><span className="row-main"><strong>{c.name}</strong></span></div>)}</div></Section>)}</>;
+    {GROUPS.filter(g=>ctx.data.categories.some(c=>c.group===g)).map(g=><Section key={g} title={g}><div className="card list">{ctx.data.categories.filter(c=>c.group===g).map(c=><div className="payee" key={c.name}><CatIcon category={c.name} kind={c.kind}/><span className="row-main"><strong>{c.name}</strong></span></div>)}</div></Section>)}</div>;
 }
 function BackupPage({ctx}:{ctx:Ctx}){
   const b=useBackup(),phone=isPhoneApp();
@@ -148,8 +148,8 @@ function DeletedPage({ctx}:{ctx:Ctx}){
 }
 function PrivacyPage(){
   const facts:[ReactNode,string,string][]=[[<Lock key="l" size={20}/>,'Nothing leaves without an account','Signed out, your data stays on this device. Signed in, your entries sync to your private PaiPai account, and only you can see them.'],
-    [<MessageSquareText key="m" size={20}/>,'SMS stay on this phone','Only messages from bank-style senders that mention an amount are read, and their text is never uploaded. Personal chats are never loaded.'],
+    [<MessageSquareText key="m" size={20}/>,'SMS text never leaves your device','You share or paste each message yourself. PaiPai reads it on this device, and only the entry you save syncs.'],
     [<ShieldCheck key="s" size={20}/>,'You approve every entry','SMS become suggestions. Nothing is added until you tap Add.'],
-    [<FolderLock key="f" size={20}/>,'Backups go where you choose','Copies are written only to the folder you pick, and verified after each save.']];
+    [<FolderLock key="f" size={20}/>,'Backups go where you choose',isPhoneApp()?'Copies are written only to the folder you pick, and verified after each save.':'Export a file any time from Backup & export. Nothing is saved anywhere else.']];
   return <div className="card list">{facts.map(([icon,title,text])=><div className="fact" key={title}><span className="cat-icon t-green">{icon}</span><span className="row-main"><strong>{title}</strong><small>{text}</small></span></div>)}</div>;
 }

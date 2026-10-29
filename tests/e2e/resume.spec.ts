@@ -12,11 +12,11 @@ test('phone: a tap right after the app resumes is ignored, a later one works',as
   await page.goto(appUrl);
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'More',exact:true}).click();
   const people=page.getByRole('button',{name:/People & splits/}),title=page.getByRole('heading',{name:'People & splits'});
-  await page.evaluate(()=>window.dispatchEvent(new Event('paipai-resume')));
-  await people.click();
+  // The resume and the stray tap happen in one go, as when Google's picker closes under a finger.
+  await page.evaluate(()=>{window.dispatchEvent(new Event('paipai-resume'));[...document.querySelectorAll('button')].find(b=>b.textContent?.startsWith('People & splits'))!.click();});
   await page.waitForTimeout(200);
   await expect(title).toHaveCount(0);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(600);
   await people.click();
   await expect(title).toBeVisible();
 });

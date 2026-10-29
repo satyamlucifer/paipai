@@ -18,6 +18,7 @@ for(const phone of [true,false])test(`${phone?'phone':'desktop'}: CSV preview, i
   await page.getByRole('button',{name:'Import statement',exact:!phone}).click();
   const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const csv=`Date,Description,Debit,Credit,Reference\n${date},Imported groceries,450,,REF001`;
+  await page.getByText('Paste CSV text instead').click();
   await page.getByLabel('Paste statement CSV').fill(csv);
   await page.getByRole('button',{name:'Read CSV columns'}).click();
   await page.getByLabel('Statement account', {exact:true}).fill('Bank account');

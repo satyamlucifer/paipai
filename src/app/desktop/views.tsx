@@ -132,7 +132,7 @@ export function Transactions({ctx,query,setQuery,filter}:{ctx:Ctx;query:string;s
 
 const GROUPS=['Fixed living','Everyday','Family','Commitments','Savings'];
 export function Budgets({ctx}:{ctx:Ctx}){
-  const {data,month}=ctx,state=personalOf(ctx),today=istToday(),[editing,setEditing]=useState<Category|null>(null);
+  const {data,month}=ctx,state=personalOf(ctx),today=istToday(),[editing,setEditing]=useState<Category|null>(null),[showAll,setShowAll]=useState(false);
   const budgets=summarize(data.transactions,effectiveCategories(data.categories,state,month),month).budgets;
   const s=insights(data.transactions,month,state),planned=budgets.filter(c=>c.group!=='Savings').reduce((n,c)=>n+c.monthly_budget_paise,0),ceiling=state.plan.ceiling||planned;
   return <div className="dstack">
@@ -141,14 +141,14 @@ export function Budgets({ctx}:{ctx:Ctx}){
       {ceiling>0&&<Bar value={s.spent} max={ceiling} tone={s.spent>ceiling?'over':'brand'}/>}
       <button className="btn ghost sm" onClick={()=>ctx.open('plan')}>Savings plan</button></section>
     <section className="card dcard flush"><table className="dtable budgets"><thead><tr><th>Category</th><th className="num">Budget</th><th className="num">Spent</th><th className="num">Left</th><th>Progress</th><th>Status</th></tr></thead>
-      {GROUPS.map(g=>{const list=budgets.filter(c=>c.group===g);if(!list.length)return null;return <tbody key={g}><tr className="group-row"><th colSpan={6}>{g}</th></tr>
+      {GROUPS.map(g=>{const list=budgets.filter(c=>c.group===g&&(showAll||c.monthly_budget_paise>0||c.actual!==0));if(!list.length)return null;return <tbody key={g}><tr className="group-row"><th colSpan={6}>{g}</th></tr>
         {list.map(c=>{const b=c.monthly_budget_paise,st=budgetStatus(c.actual,b,c.group,month,today);return <tr key={c.name} tabIndex={0} onClick={()=>setEditing(c)} onKeyDown={e=>{if(e.key==='Enter')setEditing(c);}}>
           <td><span className="cat-cell"><CatIcon category={c.name} size={28}/>{c.name}</span></td>
           <td className="num">{b?money(b):<span className="link">Set</span>}</td><td className="num">{money(c.actual)}</td>
           <td className={`num ${b&&c.actual>b?'over':''}`}>{b?`${c.actual>b?'−':''}${money(Math.abs(b-c.actual))}`:'—'}</td>
           <td className="progress-cell">{b?<Bar value={c.actual} max={b} tone={st.tone==='over'?'over':st.tone==='warn'?'warn':'brand'}/>:null}</td>
           <td><small className={`note ${st.tone}`}>{st.tone==='over'?'Over budget':st.tone==='warn'?(st.projected?`On pace for ${money(st.projected)}`:'Close to budget'):st.tone==='ok'?'On track':'No budget'}</small></td></tr>;})}</tbody>;})}
-    </table></section>
+    </table>{budgets.some(c=>!c.monthly_budget_paise&&!c.actual)&&<button className="btn ghost block fold" onClick={()=>setShowAll(v=>!v)}>{showAll?'Hide categories without a budget':`Show ${budgets.filter(c=>!c.monthly_budget_paise&&!c.actual).length} categories without a budget`}</button>}</section>
     {editing&&<BudgetSheet ctx={ctx} c={editing} close={()=>setEditing(null)}/>}
   </div>;
 }

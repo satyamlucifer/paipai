@@ -12,8 +12,16 @@ import { Budgets, Insights, Overview, Transactions, type TxFilter } from './view
 /* The web tracker on a laptop or desktop: a sidebar app with a dashboard and tables. Phones and narrow windows keep
  * the phone layout; the Android app never uses this. */
 const WIDE='(min-width: 1024px)';
-const subscribe=(change:()=>void)=>{const q=window.matchMedia(WIDE);q.addEventListener('change',change);return()=>q.removeEventListener('change',change);};
-export const useDesktop=()=>useSyncExternalStore(subscribe,()=>!isPhoneApp()&&window.matchMedia(WIDE).matches,()=>false);
+// The layout switches only once a new width has held for a moment: print previews and full-page screenshots can report a
+// 1px-wide window for an instant, and switching layouts then would close the page you were on.
+let wide:boolean|null=null;
+const subscribe=(change:()=>void)=>{
+  const q=window.matchMedia(WIDE);let timer:ReturnType<typeof setTimeout>|undefined;
+  const settle=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(wide!==q.matches){wide=q.matches;change();}},250);};
+  q.addEventListener('change',settle);return()=>{clearTimeout(timer);q.removeEventListener('change',settle);};
+};
+const isWide=()=>{if(wide===null)wide=window.matchMedia(WIDE).matches;return !isPhoneApp()&&wide;};
+export const useDesktop=()=>useSyncExternalStore(subscribe,isWide,()=>false);
 
 export type Section='overview'|'transactions'|'budgets'|'insights'|Page;
 type Item=[Section,string,LucideIcon];
@@ -22,12 +30,12 @@ const NAV:[string,Item[]][]=[
   ['Money',[['people','People & splits',Users],['income','Income & business',Briefcase],['plan','Savings plan',PiggyBank],['categories','Categories',Tag],['habits','Habits & tasks',Footprints],['review','Bank SMS',MessageSquareText],['statement','Import statement',ReceiptText]]],
   ['Settings',[['account','Account & sync',UserRound],['backup','Backup & export',FolderLock],['deleted','Recently deleted',Trash2],['privacy','Privacy',Lock]]],
 ];
-const TITLES:Record<Section,string>={overview:'Overview',transactions:'Transactions',budgets:'Budgets',insights:'Insights',...PAGE_TITLES,review:'Bank SMS'};
+const TITLES:Record<Section,string>={overview:'Overview',transactions:'Transactions',budgets:'Budgets',insights:'Insights',...PAGE_TITLES,review:'Bank SMS',backup:'Backup & export'};
 const MONTHLY=new Set<Section>(['overview','transactions','budgets','insights','people','income']);
 
 export function DesktopApp({ctx}:{ctx:Ctx}){
-  const [section,setSection]=useState<Section>('overview'),[query,setQuery]=useState(''),[filter,setFilter]=useState<TxFilter>({}),search=useRef<HTMLInputElement>(null);
-  const go=(s:Section)=>{setSection(s);window.scrollTo(0,0);};
+  const [section,setSection]=useState<Section>(()=>{const h=window.location.hash.slice(1);return h in TITLES?h as Section:'overview';}),[query,setQuery]=useState(''),[filter,setFilter]=useState<TxFilter>({}),search=useRef<HTMLInputElement>(null);
+  const go=(s:Section)=>{setSection(s);window.history.replaceState(null,'',s==='overview'?window.location.pathname+window.location.search:`#${s}`);window.scrollTo(0,0);};
   // Screens written for the phone navigate with open/go; here those choose a sidebar section.
   const dctx:Ctx={...ctx,open:p=>go(p),go:t=>go(t==='home'?'overview':t==='activity'?'transactions':t==='more'?'account':t)};
   const show=(f:TxFilter)=>{setFilter(f);setQuery('');go('transactions');};

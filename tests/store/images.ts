@@ -45,7 +45,7 @@ async function open(page:Page,target=''){
   await page.addInitScript(({snapshot,target,sms})=>{
     window.PaisaNative={readSnapshot:()=>localStorage.getItem('ledger')||JSON.stringify(snapshot),writeSnapshot:data=>{localStorage.setItem('ledger',data);return '{"ok":true}';},exportFile:()=>{},importFile:()=>{},
       backupStatus:()=>'{"enabled":true,"lastSuccess":"2026-10-29T09:00:00Z"}',chooseBackupFolder:()=>{},openAppSettings:()=>{},launchTarget:()=>target,sharedText:()=>sms,apiOrigin:()=>'https://paipai-web.vercel.app',readAuth:()=>'demo-session',saveAuth:()=>{},clearAuth:()=>{},
-      smsStatus:()=>JSON.stringify({available:false,granted:false,asked:false,notifications:false,version:'0.6.0'})};
+      smsStatus:()=>JSON.stringify({available:false,granted:false,asked:false,notifications:false,version:'0.8.0'})};
   },{snapshot:{version:2 as const,transactions,categories,candidates:[],analysis:{months:{}}},target,sms});
   await page.goto(appUrl);await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
 }
@@ -78,4 +78,18 @@ test('Play Store images',async({page,browser})=>{
       <p style="font-size:20px;margin:18px 0 0;opacity:.75">Bank SMS to entries · budgets · insights · private</p></div>
     <img src="data:image/jpeg;base64,${home}" style="width:300px;border-radius:28px;border:8px solid #10261D;margin-top:160px;box-shadow:0 20px 50px rgba(0,0,0,.35)"></div></body>`);
   await art.screenshot({path:`${out}/feature-1024x500.jpg`,type:'jpeg',quality:92});
+});
+
+// AUDIT=1 npx playwright test -c playwright.store.config.ts: every phone screen with the demo data, for a UI review.
+test('audit: every phone screen',async({page})=>{
+  test.skip(!process.env.AUDIT,'Set AUDIT=1 to capture every screen.');
+  await open(page);await page.setViewportSize({width:390,height:844});
+  const snap=async(name:string)=>{await page.waitForTimeout(300);await page.screenshot({path:`test-results/audit/phone-${name}.png`,fullPage:true});};
+  for(const name of ['Home','Activity','Budgets','Insights','More']){await tab(page,name);await snap(name.toLowerCase());}
+  for(const title of ['Review & SMS capture','Import statement','People & splits','Income & business','Savings plan','Categories','Habits & tasks','Backup & restore','Recently deleted','Privacy']){
+    await tab(page,'More');await page.getByRole('button',{name:new RegExp(`^${title.replace(/[&]/g,'\\$&')}`)}).first().click();
+    await snap(title.toLowerCase().replace(/[^a-z]+/g,'-'));
+  }
+  await tab(page,'More');await page.getByRole('button',{name:/Asha Rao/}).first().click();await snap('account');
+  await tab(page,'Home');await page.getByRole('button',{name:'Add expense'}).click();await snap('add-sheet');
 });
