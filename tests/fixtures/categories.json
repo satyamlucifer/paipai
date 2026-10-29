@@ -1,0 +1,389 @@
+{
+ "categories": [
+  {
+   "name": "Rent + Electricity + Maid + Cook",
+   "group": "Fixed living",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Mobile Recharge",
+   "group": "Fixed living",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Grocery",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Breakfast",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Badminton",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Petrol",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Online + Dine Out",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Supplement + Lassi",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Matches",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Miscellaneous",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Nets",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Mix Sports",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Fruits",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Saloon",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Flat Maintenance",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Scooty Maintenance",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Paneer",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Egg",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Lunch",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Juice",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Bowling Machine",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Home & Furniture",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Health & Medicine",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Gifts & Festivals",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "EMI",
+   "group": "Commitments",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Insurance",
+   "group": "Commitments",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Investment (Stock + MF)",
+   "group": "Savings",
+   "kind": "savings",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Emergency Fund",
+   "group": "Savings",
+   "kind": "savings",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "RD",
+   "group": "Savings",
+   "kind": "savings",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Salary",
+   "group": "Income",
+   "kind": "income",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Cashback and rewards",
+   "group": "Income",
+   "kind": "income",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Other income",
+   "group": "Income",
+   "kind": "income",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Housing / Wi-Fi",
+   "group": "Fixed living",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Housing / Gas",
+   "group": "Fixed living",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Personal / Repairs",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Protein / Whey",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Protein / Amul shakes",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Protein / Oats",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Food / Paneer & eggs",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Food / Home groceries",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Fitness / Cricket",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Fitness / Gym",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Fitness / Badminton",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Technology / AI",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Travel / Flights home",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Personal / Medical",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Personal / Grooming",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Personal / Toiletries",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Business / Supplies",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Business / Fees",
+   "group": "Everyday",
+   "kind": "expense",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Income / Freelance",
+   "group": "Income",
+   "kind": "income",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Income / Business sales",
+   "group": "Income",
+   "kind": "income",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Income / Interest",
+   "group": "Income",
+   "kind": "income",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "Income / Other",
+   "group": "Income",
+   "kind": "income",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  },
+  {
+   "name": "SIP",
+   "group": "Savings",
+   "kind": "savings",
+   "monthly_budget_paise": 0,
+   "legacy_names": []
+  }
+ ]
+}

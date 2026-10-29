@@ -1,0 +1,40 @@
+apply plugin: 'com.android.application'
+// Play upload key, kept outside the repo. Without it, release builds are unsigned (README: "Google Play release").
+def uploadKey=new File(System.getenv('UPLOAD_KEY_PROPERTIES')?:"${System.getProperty('user.home')}/.android-keys/upload.properties")
+def upload=new Properties()
+if(uploadKey.exists())uploadKey.withInputStream{upload.load(it)}
+android {
+    namespace 'app.paisa.personal'
+    compileSdk 36
+    buildToolsVersion '36.1.0'
+    defaultConfig {
+        applicationId 'app.paipai'
+        minSdk 26
+        targetSdk 36
+        versionCode 7
+        versionName '0.7.0'
+        // The PaiPai server this build signs in and syncs with. Override for a preview: PAIPAI_API=https://… (the UI bundle reads the same variable).
+        buildConfigField 'String', 'API_ORIGIN', "\"${System.getenv('PAIPAI_API') ?: 'https://paipai-web.vercel.app'}\""
+    }
+    // standard: internet only (sign-in and sync), safe to share as an APK. sms: adds automatic SMS capture, install over USB.
+    flavorDimensions = ['capture']
+    productFlavors {
+        standard { dimension 'capture'; buildConfigField 'boolean', 'SMS_CAPTURE', 'false' }
+        sms { dimension 'capture'; buildConfigField 'boolean', 'SMS_CAPTURE', 'true'; versionNameSuffix '-sms' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs { if(uploadKey.exists()) release { storeFile file(upload.storeFile); storePassword upload.password; keyAlias upload.alias; keyPassword upload.password } }
+    buildTypes { release { minifyEnabled false; if(uploadKey.exists()) signingConfig signingConfigs.release } }
+    buildFeatures { buildConfig true }
+}
+dependencies {
+    implementation 'androidx.core:core-splashscreen:1.0.1'
+    implementation 'androidx.webkit:webkit:1.14.0'
+    // Sign in with Google through Android's Credential Manager.
+    implementation 'androidx.credentials:credentials:1.6.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'
+}

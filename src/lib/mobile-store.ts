@@ -1,0 +1,123 @@
+import { personalSchema, defaultCategories, defaultPersonal, personalActions, updatePersonal, type PersonalState } from './personal';
+import { z } from 'zod';
+import { parseMoney, peopleOf, postingsFor, type Category, type Transaction } from './ledger';
+import { makeTransaction } from './validation';
+import { defaultCapture, fingerprint, type CaptureState } from '../capture/sms';
+
+export interface HistoryMonth {rows:number;first_date:string;last_date:string;recorded_paise:number;consumption_paise:number;groups:Record<string,number>;categories:Record<string,number>}
+export interface Snapshot {version?:1|2;personal?:PersonalState;capture?:CaptureState;transactions:Transaction[];categories:Category[];candidates:{transaction:Transaction;possibleMatch:string;reason:string}[];analysis:{months:Record<string,HistoryMonth>}}
+
+const amountSchema=z.number().int().min(0).max(100_000_000_000);
+const dateSchema=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
+  const date=new Date(value+'T12:00:00Z');
+  return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
+},'Use a real date.');
+const transactionSchema=z.object({
+  id:z.string().min(1),date:dateSchema,description:z.string().min(1),
+  kind:z.enum(['expense','income','savings','transfer','deposit','card_payment','settle_up','refund']),
+  category:z.string().nullable(),group:z.string().nullable(),amount:amountSchema,share:amountSchema,
+  splitCount:z.number().int().min(1).max(20),oneTime:z.boolean(),needsReview:z.boolean(),account:z.string().min(1),
+  destination:z.string(),person:z.string().nullable(),note:z.string(),source:z.string(),confidence:z.string(),
+  lateNight:z.boolean(),fee:amountSchema,paidVia:z.string(),deleted:z.boolean().optional(),reviewReasons:z.array(z.string()),
+});
+export const extendedTransactionSchema=transactionSchema.extend({updatedAt:z.number().int().min(0).optional(),item:z.string().max(120).optional(),location:z.string().max(80).optional(),tags:z.array(z.string().max(60)).max(12).optional(),scope:z.enum(['personal','business']).optional(),incomeStream:z.string().max(100).optional(),essential:z.boolean().optional(),captureId:z.string().regex(fingerprint).optional(),splitWith:z.array(z.string().min(1).max(40)).max(19).optional(),payeeId:z.string().min(1).max(200).optional()});
+export const snapshotSchema=z.object({version:z.union([z.literal(1),z.literal(2)]).optional(),personal:personalSchema.optional(),
+  capture:z.object({since:dateSchema,seen:z.array(z.string().regex(fingerprint)).max(100000),accounts:z.record(z.string().regex(/^XX\d{3,4}$/),z.string().min(1).max(100))}).optional(),transactions:z.array(extendedTransactionSchema),
+  categories:z.array(z.object({name:z.string().min(1),group:z.string().min(1),kind:z.enum(['expense','savings','income']),monthly_budget_paise:amountSchema,legacy_names:z.array(z.string())})),
+  candidates:z.array(z.object({transaction:extendedTransactionSchema,possibleMatch:z.string(),reason:z.string()})),
+  analysis:z.object({months:z.record(z.string(),z.object({rows:z.number(),first_date:z.string(),last_date:z.string(),recorded_paise:z.number(),consumption_paise:z.number(),groups:z.record(z.string(),z.number()),categories:z.record(z.string(),z.number())}).passthrough())}).passthrough(),
+});
+export const emptySnapshot=():Snapshot=>({version:2,transactions:[],categories:defaultCategories(),candidates:[],analysis:{months:{}}});
+export function validateSnapshot(value:unknown):Snapshot {
+  const result=snapshotSchema.parse(value);
+  // Older versions split with fixed, unnamed shares: name them after the people you settled up with, once.
+  const known=peopleOf(result.transactions);
+  for(const t of [...result.transactions,...result.candidates.map(c=>c.transaction)])
+    if(t.splitCount>1&&!t.splitWith)t.splitWith=Array.from({length:t.splitCount-1},(_,i)=>known[i]||`Person ${i+2}`);
+  const ids=new Set<string>();
+  const categories=new Map<string,Category>();
+  for(const category of result.categories){
+    if(categories.has(category.name))throw new Error('Duplicate category in saved data.');
+    categories.set(category.name,category);
+  }
+  // Held candidates must be as usable as posted records: resolving one later must
+  // not silently drop a colliding identifier or introduce an invalid ledger row.
+  for(const t of [...result.transactions,...result.candidates.map(c=>c.transaction)]){
+    if(ids.has(t.id))throw new Error('Duplicate transaction identifier in saved data.');
+    ids.add(t.id);
+    if(t.amount===0||t.share>t.amount)throw new Error('Invalid transaction amount in saved data.');
+    const splitAllowed=['expense','refund','deposit'].includes(t.kind);
+    if(!splitAllowed&&(t.splitCount!==1||t.share!==t.amount))throw new Error('Invalid split in saved data.');
+    if(t.splitCount>1&&t.splitWith?.length!==t.splitCount-1)throw new Error('Invalid split in saved data.');
+    if(t.kind==='settle_up'&&!t.person)throw new Error('Missing person in saved data.');
+    if(['transfer','card_payment'].includes(t.kind)&&(!t.destination||t.destination===t.account))throw new Error('Invalid destination account in saved data.');
+    const categorized=['expense','refund','income','savings'].includes(t.kind);
+    if(t.category!==null){
+      const category=categories.get(t.category);
+      const kind=t.kind==='refund'?'expense':t.kind;
+      if(!categorized||!category||category.group!==t.group||category.kind!==kind)throw new Error('Inconsistent transaction category in saved data.');
+    }else if(t.group!==null||t.kind==='savings')throw new Error('Missing transaction category in saved data.');
+    postingsFor(t);
+  }
+  return result;
+}
+/** Reads a JSON export from PaiPai (computer or phone). Throws without side effects when the file is unusable. */
+export function parseBackup(text:string):Snapshot {
+  let value:unknown;
+  try{value=JSON.parse(text);}catch{throw new Error('That file is not a PaiPai backup. Choose the .json file exported from PaiPai.');}
+  try{return validateSnapshot(value);}catch{throw new Error('That backup could not be read. It may be damaged or from another version. Nothing was changed.');}
+}
+
+/** Applies one change. Every transaction it touches is stamped with `now`, which sync and learned payees use to find the latest edit. */
+export function applyLocalChange(current:Snapshot,input:unknown,now=Date.now()):Snapshot {
+  const data:Snapshot=structuredClone(current);
+  const action=z.object({action:z.string()}).parse(input).action;
+  if(personalActions.includes(action)){Object.assign(data,updatePersonal(data.personal||defaultPersonal(),data.categories,input));}
+  else if(action==='save') {
+    const {id}=z.object({id:z.string().min(1)}).parse(input);
+    if(data.candidates.some(c=>c.transaction.id===id))throw new Error('Resolve the held transaction before using its identifier.');
+    const i=data.transactions.findIndex(t=>t.id===id);
+    const t=makeTransaction(input,data.categories,i<0?undefined:data.transactions[i]);
+    postingsFor(t);t.updatedAt=now;
+    if(i<0)data.transactions.push(t);else data.transactions[i]=t;
+  }else if(action==='delete'||action==='restore') {
+    const {id}=z.object({id:z.string()}).parse(input);
+    const t=data.transactions.find(t=>t.id===id);if(!t)throw new Error('Transaction not found.');t.deleted=action==='delete';t.updatedAt=now;
+  }else if(action==='budget') {
+    const r=z.object({category:z.string(),amount:z.string()}).parse(input);
+    const c=data.categories.find(c=>c.name===r.category);if(!c)throw new Error('Category not found.');c.monthly_budget_paise=parseMoney(r.amount);
+  }else if(action==='candidate') {
+    const r=z.object({id:z.string(),decision:z.enum(['duplicate','separate'])}).parse(input);
+    const c=data.candidates.find(c=>c.transaction.id===r.id);if(!c)throw new Error('This candidate was already resolved.');
+    if(r.decision==='separate'){
+      if(data.transactions.some(t=>t.id===r.id))throw new Error('A saved transaction already uses this identifier. Nothing was changed.');
+      postingsFor(c.transaction);data.transactions.push({...c.transaction,updatedAt:now});
+    }
+    data.candidates=data.candidates.filter(c=>c.transaction.id!==r.id);
+  }else if(action.startsWith('capture-')) {
+    // SMS handling is atomic: a failure anywhere leaves the clone, and the saved data, untouched.
+    const cap:CaptureState=structuredClone(data.capture||defaultCapture()),seen=new Set(cap.seen);
+    const ids=z.array(z.string().regex(fingerprint)).min(1).max(500);
+    if(action==='capture-settings')cap.since=z.object({since:dateSchema}).parse(input).since;
+    else if(action==='capture-dismiss')z.object({captureIds:ids}).parse(input).captureIds.forEach(id=>seen.add(id));
+    else if(action==='capture-link'){
+      const r=z.object({captureIds:ids,id:z.string()}).parse(input);
+      const t=data.transactions.find(t=>t.id===r.id&&!t.deleted);if(!t)throw new Error('Transaction not found.');
+      if(t.captureId)throw new Error('That entry is already linked to an SMS.');
+      t.captureId=r.captureIds[0];t.updatedAt=now;r.captureIds.forEach(id=>seen.add(id));
+    }else if(action==='capture-accept'){
+      const r=z.object({items:z.array(z.object({captureIds:ids,masked:z.string().regex(/^XX\d{3,4}$/).nullable().optional(),entry:z.object({id:z.string().min(1)}).passthrough()})).min(1).max(500)}).parse(input);
+      for(const item of r.items){
+        if(item.captureIds.some(id=>seen.has(id)))throw new Error('This SMS was already handled. Nothing was changed.');
+        if(data.transactions.some(t=>t.id===item.entry.id)||data.candidates.some(c=>c.transaction.id===item.entry.id))throw new Error('Duplicate transaction identifier. Nothing was changed.');
+        const t:Transaction={...makeTransaction({...item.entry,action:'save'},data.categories),source:'sms',confidence:'From SMS',captureId:item.captureIds[0],updatedAt:now};
+        postingsFor(t);data.transactions.push(t);item.captureIds.forEach(id=>seen.add(id));
+        // Learn "XX1234 is this bank account" only where the masked number is the paying account.
+        if(item.masked&&t.account!=='Unspecified payment account'&&!['transfer','card_payment'].includes(t.kind))cap.accounts[item.masked]=t.account;
+      }
+    }else throw new Error('Unknown action.');
+    cap.seen=[...seen];data.capture=cap;
+  }else throw new Error('Unknown action.');
+  data.transactions.sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+  return data;
+}

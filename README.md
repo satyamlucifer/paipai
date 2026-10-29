@@ -1,0 +1,83 @@
+# PaiPai
+
+A personal expense tracker for India: bank SMS become entries you confirm, with budgets, splits, savings plans and insights. The Android app works offline on its own data; signing in with Google syncs it with other devices and the web tracker. Nothing in the code is specific to one person: a new install starts with generic categories (`src/lib/default-categories.json`), no plan, no habits and no people.
+
+## Run
+
+```sh
+npm install
+npm run dev        # landing: http://localhost:3000; tracker: /app
+```
+
+The public landing page is `/`, the tracker is `/app`, and the privacy and account-deletion pages are `/privacy` and `/delete-account`. The web tracker requires Google sign-in and keeps a local browser copy that syncs with the account. The Android app uses native SQLite and can work without signing in. Node 24 LTS is recommended. Use the localhost origin configured in Better Auth and Google OAuth for real sign-in.
+
+Each device ledger is bound to its first Google account. Signing out preserves the local copy; signing into a different account is blocked to prevent uploading someone else's records. Export first, then clear app/site data or use another browser profile before switching accounts. The server also checks the intended account on sync requests so a browser session change cannot redirect an in-flight upload.
+
+## Backend: Vercel + Neon
+
+- **Routes** (`src/app/api`): `auth/*` (Better Auth: Google sign-in, session, delete account), `sync` (push and pull changes, `src/server/sync.ts`), `community` and `community/lookup` (the shared payee directory, `src/server/community.ts`).
+- **Database:** Neon Postgres in Singapore (`ap-southeast-1`), production branch capped at 0.25 CU in `neon.ts`. The app uses the pooled URL through node-postgres with Vercel's `attachDatabasePool` (`src/server/db/index.ts`).
+- **Settings:** see `.env.example`. `npx neon env pull` writes the database URLs into `.env.local`; secrets go into Vercel's project settings, never into git.
+- **Schema:** edit `src/server/db/schema.ts`, then `npm run db:generate` and `npm run db:migrate` (uses the direct URL).
+- **Smoke test:** `npm run smoke:db` runs sign-in, sync, a community vote and account deletion against the database in `.env.local`, then removes everything it created.
+
+### Learned payees and the community directory
+
+Each entry from SMS keeps a payee ID. Your own last choice for that payee always wins. If you have never categorised a UPI ID, the app can ask the community directory what other users file it under. Privacy rules, enforced in `src/server/community.ts` and tested in `tests/server.test.ts`:
+
+- Only users who opt in contribute. Opting out deletes every vote they gave; deleting the account does too.
+- A vote holds the category, its group and cleaned tags under a keyed hash of the UPI ID. No amount, date, name, note or description is stored.
+- A suggestion appears only when at least 5 users agree and they are a majority of everyone who voted, so one person's label for a friend's UPI ID never reaches anyone else. Tags need 5 users too.
+- Only money you paid counts, never money you received.
+
+## Accounting
+
+Every transaction produces signed postings that sum to zero. A split names the people who share it: your share counts as spending and each other share is money that person owes you, until they settle up. A card payment moves value between accounts and creates no new expense. Amounts are integer paise, parsed with `BigInt`; leftover paise go to the payer.
+
+## Checks
+
+```sh
+npm run lint
+npm run typecheck
+npm test            # unit tests, including the real auth and sync stack on in-memory Postgres
+npm run build
+npm run android:ui
+npm run test:e2e    # production server on isolated port 3101; phone bridge is mocked
+npm run build
+```
+
+See [the product review](docs/PRODUCT_REVIEW.md) for scope and accounting decisions.
+
+## Two Android builds (0.5.0)
+
+- **Standard** (`npm run android:apk` → `apk/standard/debug/app-standard-debug.apk`) declares **internet access** for optional sign-in and sync, and no SMS permissions. Bank SMS come in when you share one from Messages (long-press → Share → PaiPai) or paste it on the Review screen. This is the APK to send to the phone through chat.
+- **SMS** (`npm run android:apk:sms` → `apk/sms/debug/app-sms-debug.apk`) adds automatic capture (READ_SMS, RECEIVE_SMS, notifications). In India, Google Play Protect blocks apps declaring SMS permissions when they are sideloaded from a browser, messaging app or file manager, and Android 15+ locks the SMS permission for such installs. Install this build only over USB: `~/Library/Android/sdk/platform-tools/adb install -r android/app/build/outputs/apk/sms/debug/app-sms-debug.apk`. If SMS still shows "Restricted setting": App info → ⋮ → Allow restricted settings.
+- Both builds share the app ID and signing key, so either installs over the other and keeps your data.
+
+## SMS capture details
+
+- **What it reads:** `SmsCapture.java` passes on only inbox messages whose sender ID contains letters (bank and merchant headers) and whose text has a ₹/Rs/INR amount. `src/capture/sms.ts` parses them into suggestions in Review. Nothing is added until you tap Add, Add N ready, or Link.
+- **Why the inbox and not only live SMS:** the inbox is rescanned every time the app opens or resumes, so a broadcast missed by vivo's background limits loses nothing. `SmsReceiver` only posts a "Payment to review" notification, with no amount or merchant on the lock screen.
+- **Duplicates:** fingerprints of added, linked and ignored SMS are stored in the snapshot, so they survive backup, restore and reinstall. Two SMS for one payment are merged (same reference, a debit and credit between your own accounts within 10 minutes, or both sides of a card bill within 3 days). If a manual entry has the same amount within a day, the card offers Link.
+- **Learning:** each entry keeps a payee ID (the UPI ID when the SMS has one, else the payee name). The next SMS for that payee comes back with the name, category, tags and "What for" you last chose (`src/lib/payees.ts`). The first account you pick for a masked number (XX1234) is remembered.
+- **Limits:** UPI Lite payments usually send no per-payment SMS, so keep quick-adding those. Payee names come from generic rules until real samples are added (`tests/fixtures/sms/README.md`, TODO(me)).
+- **Permission blocked?** Android 15+ restricts SMS access for sideloaded apps: App info → ⋮ → Allow restricted settings, then tap Allow SMS access in Review again. On vivo, also turn on Autostart for PaiPai.
+
+
+## Google Play release
+
+- `npm run android:aab` builds `android/app/build/outputs/bundle/standardRelease/app-standard-release.aab` (standard build, internet access for optional sign-in/sync; no SMS permissions). It is signed with the upload key named in `~/.android-keys/upload.properties`; set `UPLOAD_KEY_PROPERTIES` to use another file. Without that file, release builds come out unsigned.
+- Back up `~/.android-keys/`. If the upload key is lost, Google can reset it, but that takes days.
+- The app ID `app.paipai` is permanent on Play. The Java package stays `app.paisa.personal`, which users never see. Recovery copies from the app's earlier name (`ClaimL-*.json`) are still recognised.
+- Store text, the declaration answers and the release steps are in `store/listing.md`. `npm run store:images` regenerates `store/images/` from made-up data.
+- The landing page, privacy policy, deletion instructions and tracker now live in this single project. `../paipai-site` is the older standalone site. The public pages bundle Manrope locally with its OFL license; builds do not fetch fonts.
+
+## Current scope and verification
+
+Implemented: Android manual/share-SMS entry; optional Google sign-in and sync; learned payees and opt-in community suggestions; desktop and narrow-screen tracker; editable transactions, categories, budgets, splits, savings, income, habits, recovery copies and exports. The public site uses made-up screenshots.
+
+Still pending: bank-statement import, direct bank/card connections, holdings and portfolio tracking, and deployment/real-device Google sign-in verification. Account linking in the current code means Google sign-in, not bank linking. No bank credentials are requested.
+
+`npm test` runs deterministic parser and accounting checks plus the real auth/sync stack on in-memory Postgres. The real Neon smoke test and private bank-SMS samples are separate: `npm run smoke:db` and `npm run test:sms:real`. The latter requires at least three private sample files, as described in `tests/fixtures/sms/README.md`; no real samples are bundled.
+
+See `docs/VALIDATION.md` for the checked build and known verification limits. The Play listing is a release draft; it must describe the actual permissions, optional sync and data collection. No public deployment or store submission was performed in this review.

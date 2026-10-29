@@ -1,0 +1,17 @@
+[
+ ["Rent & house help","Fixed living","expense"],["Electricity","Fixed living","expense"],["Wi-Fi & internet","Fixed living","expense"],
+ ["Gas cylinder","Fixed living","expense"],["Mobile recharge","Fixed living","expense"],["Society maintenance","Fixed living","expense"],
+ ["Grocery","Everyday","expense"],["Tea & snacks","Everyday","expense"],["Restaurants & delivery","Everyday","expense"],
+ ["Transport","Everyday","expense"],["Fuel","Everyday","expense"],["Vehicle service","Everyday","expense"],
+ ["Shopping","Everyday","expense"],["Clothes & shoes","Everyday","expense"],["Personal care","Everyday","expense"],
+ ["Salon & grooming","Everyday","expense"],["Health & medicine","Everyday","expense"],["Fitness","Everyday","expense"],
+ ["Sports","Everyday","expense"],["Entertainment","Everyday","expense"],["Technology & apps","Everyday","expense"],
+ ["Travel","Everyday","expense"],["Home & furniture","Everyday","expense"],["Gifts & festivals","Everyday","expense"],
+ ["Repairs","Everyday","expense"],["Education","Everyday","expense"],["Business supplies","Everyday","expense"],
+ ["Business fees","Everyday","expense"],["Miscellaneous","Everyday","expense"],
+ ["Family support","Family","expense"],
+ ["EMI","Commitments","expense"],["Insurance","Commitments","expense"],
+ ["Salary","Income","income"],["Freelance","Income","income"],["Business sales","Income","income"],
+ ["Interest","Income","income"],["Cashback & rewards","Income","income"],["Other income","Income","income"],
+ ["Emergency fund","Savings","savings"],["SIP","Savings","savings"],["RD","Savings","savings"],["Fixed deposit","Savings","savings"]
+]
