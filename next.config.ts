@@ -13,6 +13,8 @@ const config: NextConfig = {
     // Sign-in cookies and Google's callback belong to the app's address, so the tracker on any other host goes there.
     return app?[{source:'/app',missing:[{type:'host' as const,value:app.host}],destination:app.origin,permanent:false}]:[];
   },
+  // Landing screenshots are served at quality 90 so the app's small text stays crisp (Next 16 needs the list).
+  images: {qualities: [75, 90]},
   async headers() {
     return [{source: '/:path*', headers: [
       {key: 'X-Content-Type-Options', value: 'nosniff'},

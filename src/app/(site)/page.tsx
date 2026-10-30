@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { ArrowRight, BadgeCheck, Ban, BellRing, BookUser, Coffee, CopyCheck, FileUp, KeyRound, Landmark, Lock, MessageSquareText, RefreshCw, Repeat, Smartphone, Split, Target, Trash2, Users, UtensilsCrossed } from 'lucide-react';
 import { APP, EMAIL, Footer, Header } from './chrome';
-// Screenshots use made-up data: the phone ones from `npm run store:images`, the laptop one from the signed-in web app.
+// Screenshots use made-up data and all come from `npm run store:images` (the laptop one at 2× so it stays sharp).
 import desktop from './shots/desktop.png';
 import home from './shots/home.jpg';
 import budgets from './shots/budgets.jpg';
@@ -48,8 +48,8 @@ export default function Landing(){
         </div>
         <div className="hero-visual">
           <div className="browser"><div className="bar" aria-hidden="true"><i/><i/><i/><span>paipai-web.vercel.app</span></div>
-            <Image src={desktop} alt="PaiPai on a laptop: this month’s spending against the budget, a spending chart and top categories" priority sizes="(min-width: 1088px) 1040px, 100vw"/></div>
-          <div className="phone"><Image src={home} alt="PaiPai on a phone: today and this month at a glance" sizes="(min-width: 1088px) 232px, 30vw"/></div>
+            <Image src={desktop} alt="PaiPai on a laptop: this month’s spending against the budget, a spending chart and top categories" priority sizes="(min-width: 1088px) 1040px, 100vw" quality={90}/></div>
+          <div className="phone"><Image src={home} alt="PaiPai on a phone: today and this month at a glance" sizes="(min-width: 1088px) 232px, 30vw" quality={90}/></div>
         </div>
       </div></section>
 
@@ -73,7 +73,7 @@ export default function Landing(){
 
       <section className="section"><div className="wrap">
         <div className="section-head center"><p className="eyebrow">On your phone</p><h2>Quick to add, calm to read.</h2></div>
-        <div className="shots">{SHOTS.map(([src,title,text])=><figure key={title}><div className="frame"><Image src={src} alt={`${title}: ${text}`} sizes="(min-width: 960px) 220px, 60vw"/></div>
+        <div className="shots">{SHOTS.map(([src,title,text])=><figure key={title}><div className="frame"><Image src={src} alt={`${title}: ${text}`} sizes="(min-width: 960px) 220px, 60vw" quality={90}/></div>
           <figcaption>{title}<small>{text}</small></figcaption></figure>)}</div>
       </div></section>
 

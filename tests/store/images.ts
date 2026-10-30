@@ -30,6 +30,7 @@ const transactions=[...chai,
   tx('10-24','Pizza place','Weekend pizza','Dine Out + Snacks',520),tx('10-25','Gift shop','Diyas and rangoli','Miscellaneous',260),tx('10-26','Udupi hotel','Masala dosa','Breakfast',80),
   tx('10-28','Fruit vendor','Bananas and apples','Grocery',140),tx('10-29','Petrol pump','Scooty','Petrol',300)];
 const sms='Rs 120.00 debited from A/c XX1234 to MOMOS CORNER. UPI Ref 123456789012';
+const demo={version:2 as const,transactions,categories,candidates:[],analysis:{months:{}}};
 
 async function open(page:Page,target=''){
   await serveBundle(page);await page.setViewportSize({width:360,height:640});
@@ -46,7 +47,7 @@ async function open(page:Page,target=''){
     window.PaisaNative={readSnapshot:()=>localStorage.getItem('ledger')||JSON.stringify(snapshot),writeSnapshot:data=>{localStorage.setItem('ledger',data);return '{"ok":true}';},exportFile:()=>{},importFile:()=>{},
       backupStatus:()=>'{"enabled":true,"lastSuccess":"2026-10-29T09:00:00Z"}',chooseBackupFolder:()=>{},openAppSettings:()=>{},launchTarget:()=>target,sharedText:()=>sms,apiOrigin:()=>'https://paipai-web.vercel.app',readAuth:()=>'demo-session',saveAuth:()=>{},clearAuth:()=>{},
       smsStatus:()=>JSON.stringify({available:false,granted:false,asked:false,notifications:false,version:'0.11.0'})};
-  },{snapshot:{version:2 as const,transactions,categories,candidates:[],analysis:{months:{}}},target,sms});
+  },{snapshot:demo,target,sms});
   await page.goto(appUrl);await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
 }
 const shot=async(page:Page,name:string)=>{await page.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'));await page.screenshot({path:`${out}/${name}.jpg`,type:'jpeg',quality:92});};
@@ -86,6 +87,28 @@ test('Play Store images',async({page,browser})=>{
       <p style="font-size:20px;margin:18px 0 0;opacity:.75">Bank SMS to entries · budgets · insights · private</p></div>
     <img src="data:image/jpeg;base64,${home}" style="width:300px;border-radius:28px;border:8px solid #10261D;margin-top:160px;box-shadow:0 20px 50px rgba(0,0,0,.35)"></div></body>`);
   await art.screenshot({path:`${out}/feature-1024x500.jpg`,type:'jpeg',quality:92});
+
+  // The landing page shows the same phone images, and the web app's overview as its laptop shot. The laptop shot is taken
+  // at 2× (2880×1800) so its small text stays sharp on high-density screens.
+  const site='src/app/(site)/shots';
+  for(const [from,to] of [['1-home','home'],['4-insights','insights'],['5-budgets','budgets'],['6-share-sms','share']])await fs.copyFile(`${out}/${from}.jpg`,`${site}/${to}.jpg`);
+});
+
+test('Landing laptop image',async({browser})=>{
+  test.setTimeout(60_000);
+  const site='src/app/(site)/shots';
+  // The bundle's CSP only lets it reach the PaiPai server; here its API is mocked on its own origin, so bypass it.
+  const laptop=await (await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:2,bypassCSP:true})).newPage();
+  await serveBundle(laptop);await laptop.setViewportSize({width:1440,height:900});
+  // No PaisaNative here, so the bundle runs as the web app: signed in as the made-up Asha, data in browser storage.
+  await laptop.route('**/sw.js',r=>r.fulfill({status:404,body:''}));
+  await laptop.route('**/api/**',r=>{const path=new URL(r.request().url()).pathname;
+    return r.fulfill({json:path==='/api/auth/get-session'?{session:{id:'demo'},user:{id:'demo',name:'Asha Rao',email:'asha@example.com',image:null}}:path==='/api/sync'?{cursor:1,more:false,changes:[],rejected:[]}:{share:false,results:{}}});});
+  await laptop.clock.setFixedTime(new Date('2026-10-29T21:00:00+05:30'));
+  await laptop.addInitScript(snapshot=>localStorage.setItem('paipai-data',JSON.stringify(snapshot)),demo);
+  await laptop.goto(appUrl);await laptop.getByRole('heading',{name:'Overview'}).waitFor();
+  await laptop.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'));
+  await laptop.screenshot({path:`${site}/desktop.png`});
 });
 
 // AUDIT=1 npx playwright test -c playwright.store.config.ts: every phone screen with the demo data, for a UI review.
