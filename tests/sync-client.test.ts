@@ -103,3 +103,18 @@ describe('repair after merging',()=>{
     expect(fixed.candidates).toEqual([]);
   });
 });
+
+describe('a server older than the app',()=>{
+  it('keeps fields the server drops, and offers them again on the next sync',async()=>{
+    const holding={key:'ACME ••5678',account:'ACME ••5678',isin:'INE000A01011',name:'ALPHA INDUSTRIES LIMITED',quantity:10000,price:12345000,value:1234500,asOf:'2026-09-30'};
+    let snapshot=applyLocalChange(emptySnapshot(),{action:'portfolio-cas',asOf:'2026-09-30',keys:['ACME ••5678'],holdings:[holding],dropFunds:[]}),state=freshState(),seq=0;
+    // It knows a portfolio only as funds and assets, so it stores, and sends back, a copy without the holdings.
+    const io:SyncIO={
+      send:async body=>{const changes=body.changes.map(c=>c.kind==='doc'&&c.id==='portfolio'?{...c,data:{funds:[],assets:[]}}:c);seq+=changes.length;return {cursor:seq,more:false,changes,rejected:[]};},
+      read:()=>structuredClone(snapshot),write:s=>{snapshot=structuredClone(s);},readState:()=>state,writeState:s=>{state=s;},
+    };
+    await syncOnce(io);
+    expect(snapshot.portfolio?.holdings).toEqual([holding]);
+    expect(pendingCount(io)).toBe(1);
+  });
+});
