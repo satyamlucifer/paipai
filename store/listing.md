@@ -13,7 +13,7 @@ Copy-paste text for Play Console, plus the answers for each declaration. Images 
 
 ## Store listing
 
-**App name** (30): `PaiPai: Money Manager`
+**App name** (30): `PaiPai`
 
 **Short description** (80): `Spending, budgets and net worth in one place. Bank SMS and CAS import. Private.`
 
