@@ -440,3 +440,5 @@ a.side-brand{color:inherit;text-decoration:none}
 .dgrid .networth{grid-column:1/-1;margin-top:0}
 .install-steps{display:grid;gap:12px;margin:0;padding-left:20px;font-size:14.5px;line-height:1.5}.install-steps svg{vertical-align:-3px}
 .cas-password{display:grid;gap:10px;padding:14px}.note.ok svg{vertical-align:-3px}
+.cas-progress{display:flex;align-items:center;gap:12px;padding:14px 16px}.cas-progress svg{color:var(--brand);flex:none}
+.cas-empty{display:grid;gap:12px;padding:16px}.cas-empty p{margin:0;font-size:14px;color:var(--muted)}.cas-empty .btn{justify-self:start}

@@ -8,10 +8,17 @@ import { textPdf } from './pdf';
 const pdf={name:'cas.pdf',mimeType:'application/pdf',buffer:textPdf(statement)};
 const gamma={code:'999001',name:'Gamma Flexi Cap Fund · Direct Plan · Growth',nav:850000,date:'2026-10-28'};
 async function funds(page:Page){
-  await page.route('**/api/funds?**',r=>{const u=new URL(r.request().url());return r.fulfill({json:{funds:u.searchParams.get('isins')?.includes('INF000C01AB1')?[{...gamma,isin:'INF000C01AB1'}]:u.searchParams.get('codes')?[gamma]:[]}});});
+  // The ISIN lookup answers after a moment, so the progress card can be seen.
+  await page.route('**/api/funds?**',async r=>{
+    const u=new URL(r.request().url()),isins=u.searchParams.get('isins');
+    if(isins)await new Promise(done=>setTimeout(done,700));
+    return r.fulfill({json:{funds:isins?.includes('INF000C01AB1')?[{...gamma,isin:'INF000C01AB1'}]:u.searchParams.get('codes')?[gamma]:[]}});
+  });
 }
 async function importAndCheck(page:Page){
+  await expect(page.getByRole('button',{name:'Import your CAS'}).or(page.getByText('Import your CAS',{exact:true}))).toBeVisible();
   await page.getByLabel('CAS PDF').setInputFiles(pdf);
+  await expect(page.getByRole('status').filter({hasText:'Matching 2 funds with AMFI…'})).toBeVisible();
   const sheet=page.getByRole('dialog',{name:'Import your CAS'});
   await expect(sheet.getByText('Adds up to the statement’s total of ₹33,997.55.')).toBeVisible();
   await expect(sheet.getByText(/4 shares and bonds, 2 funds and ETFs, and 1 account with nothing left/)).toBeVisible();

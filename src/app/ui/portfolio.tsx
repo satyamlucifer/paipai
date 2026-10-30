@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ChartCandlestick, ChartLine, ChevronRight, CircleCheck, Landmark, Plus } from 'lucide-react';
+import { ChartCandlestick, ChartLine, ChevronRight, CircleCheck, FileUp, Landmark, LoaderCircle, Plus } from 'lucide-react';
 import type { FundPrice } from '@/lib/amfi';
 import { parseCas, shortName, type CasStatement } from '@/imports/cas';
 import { fetchFunds, savedPrices } from '@/lib/funds-api';
@@ -49,24 +49,30 @@ function bySecurity(holdings:ReturnType<typeof portfolioTotals>['holdings']){
 type CasReview={statement:CasStatement;holdings:Holding[];dropFunds:Fund[]};
 /** Reads a CAS PDF on this device, matches its funds to AMFI schemes by ISIN (when online), and waits for you to confirm. */
 function useCasImport(ctx:Ctx,p:Portfolio){
-  const [reading,setReading]=useState(false),[problem,setProblem]=useState(''),[file,setFile]=useState<File|null>(null),[locked,setLocked]=useState(false),[review,setReview]=useState<CasReview|null>(null);
+  // `step` is what is happening now ('' when idle), shown as a progress card: reading a statement takes a few seconds.
+  const [step,setStep]=useState(''),[problem,setProblem]=useState(''),[file,setFile]=useState<File|null>(null),[locked,setLocked]=useState(false),[review,setReview]=useState<CasReview|null>(null);
   const read=async(f:File,password?:string)=>{
-    setReading(true);setProblem('');setFile(f);
+    setStep('Opening the PDF…');setProblem('');setFile(f);
+    const paint=()=>new Promise(r=>setTimeout(r,0));
     try{
-      const statement=parseCas(await readPdf(await f.arrayBuffer(),password));
+      const data=await f.arrayBuffer();
+      const pages=await readPdf(data,password,(done,total)=>setStep(`Reading page ${Math.min(done+1,total)} of ${total}…`));
+      setStep('Checking it against the statement’s totals…');await paint();
+      const statement=parseCas(pages);
       const isins=[...new Set(statement.holdings.filter(h=>h.isin.startsWith('INF')).map(h=>h.isin))];
+      if(isins.length)setStep(`Matching ${isins.length} fund${isins.length===1?'':'s'} with AMFI…`);
       const found=new Map((isins.length?await fetchFunds({isins}).catch(()=>[]):[]).map(x=>[x.isin,x]));
       const holdings:Holding[]=statement.holdings.map(h=>{const f=found.get(h.isin);return {...h,asOf:statement.asOf,...(f?{code:f.code,name:f.name}:{})};});
       setLocked(false);setReview({statement,holdings,dropFunds:p.funds.filter(x=>holdings.some(h=>h.code===x.code))});
-    }catch(e){const m=(e as Error).message;setLocked(/password/i.test(m));setProblem(m);}
-    finally{setReading(false);}
+    }catch(e){const m=(e as Error).message;setLocked(/password/i.test(m));setProblem(m||'The file couldn’t be read.');}
+    finally{setStep('');}
   };
   const confirm=async()=>{
     if(!review)return;
     const {statement:s,holdings,dropFunds}=review;
-    if(await ctx.mutate({action:'portfolio-cas',asOf:s.asOf,keys:s.accounts.map(a=>a.key),holdings,dropFunds:dropFunds.map(f=>f.code)},'Statement imported'))setReview(null);
+    if(await ctx.mutate({action:'portfolio-cas',asOf:s.asOf,keys:s.accounts.map(a=>a.key),holdings,dropFunds:dropFunds.map(f=>f.code)},`Imported ${holdings.length} holding${holdings.length===1?'':'s'} from your CAS`))setReview(null);
   };
-  return {reading,problem,locked,review,file,read,confirm,cancel:()=>setReview(null)};
+  return {step,problem,locked,review,file,read,confirm,cancel:()=>setReview(null)};
 }
 
 /** Net worth: mutual funds valued with AMFI's daily NAV, shares and funds from your CDSL statement, and assets you value yourself. */
@@ -82,18 +88,20 @@ export function PortfolioPage({ctx}:{ctx:Ctx}){
         <div><small>Other assets</small><b>{short(t.assetsTotal)}</b></div></div></section>
     {offline&&<p className="note warn">Showing the last prices PaiPai saw{t.asOf?` (${shortDate(t.asOf)})`:''}. Connect to the internet for today’s NAV.</p>}
     {!offline&&t.missing>0&&<p className="note warn">{t.missing} fund{t.missing===1?' has':'s have'} no price yet.</p>}
-    <Section title="From your CAS" action={<label className="link">{cas.reading?'Reading…':held.length?'Import a newer CAS':'Import CAS'}
-      <input type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="CAS PDF" disabled={cas.reading} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)cas.read(f);}}/></label>}>
-      {cas.problem&&<p className="form-error" role="alert">{cas.problem}</p>}
+    <Section title="From your CAS" action={held.length>0&&!cas.step?<CasPicker cas={cas} label="Import a newer CAS"/>:undefined}>
+      {cas.step?<div className="card cas-progress" role="status" aria-live="polite"><LoaderCircle size={22} className="spin" aria-hidden="true"/>
+          <span className="row-main"><strong>{cas.step}</strong><small>Your statement is read on this device and never uploaded.</small></span></div>
+        :cas.problem?<div className="note warn" role="alert"><strong>Couldn’t import that file.</strong> {cas.problem}</div>:null}
       {cas.locked&&cas.file&&<form className="card cas-password" onSubmit={e=>{e.preventDefault();if(cas.file)cas.read(cas.file,password);}}>
         <label className="field"><span>PDF password</span><input type="password" aria-label="PDF password" autoComplete="off" value={password} onChange={e=>setPassword(e.target.value)}/></label>
-        <small className="muted">Usually your PAN in capital letters. It’s used only on this device.</small><button className="btn primary" disabled={!password||cas.reading}>Open</button></form>}
+        <small className="muted">Usually your PAN in capital letters. It’s used only on this device.</small><button className="btn primary" disabled={!password||!!cas.step}>Open</button></form>}
       {held.length?<><p className="muted">CDSL statement as of {shortDate(t.statementAsOf||'')} · funds at the day’s NAV</p>
         <div className="card list">{held.map(h=><div className="payee" key={h.isin}>
           <span className={`cat-icon ${h.fund?'t-green':'t-blue'}`} aria-hidden="true">{h.fund?<ChartLine size={20}/>:<ChartCandlestick size={20}/>}</span>
           <span className="row-main"><strong>{h.name}</strong><small>{unitsText(h.quantity)} {h.fund?'units':'shares'}{h.accounts>1?` · ${h.accounts} accounts`:''}{h.nav?` · NAV ${shortDate(h.nav)}`:''}</small></span>
           <b className="tabular">{money(h.current)}</b></div>)}</div></>
-      :<p className="muted">Import the Consolidated Account Statement (CAS) PDF that CDSL emails you each month: your shares, ETFs, bonds and mutual funds in one go. PaiPai reads it on this device.</p>}
+      :!cas.step&&<div className="card cas-empty"><p>Import the Consolidated Account Statement (CAS) PDF that CDSL emails you each month: your shares, ETFs, bonds and mutual funds in one go.</p>
+        <CasPicker cas={cas} label="Import your CAS" primary/></div>}
     </Section>
     <Section title="Mutual funds" action={<button className="link" onClick={()=>setFund('new')}>Add fund</button>}>
       {t.funds.length?<div className="card list">{t.funds.map(f=><button className="payee" key={f.code} onClick={()=>setFund(f)}>
@@ -115,6 +123,12 @@ export function PortfolioPage({ctx}:{ctx:Ctx}){
     {asset&&<AssetSheet ctx={ctx} asset={asset==='new'?null:asset} close={()=>setAsset(null)}/>}
     {cas.review&&<CasSheet ctx={ctx} review={cas.review} confirm={cas.confirm} close={cas.cancel}/>}
   </div>;
+}
+
+/** The file picker for a CAS PDF: a link in the section header, or a button before the first import. */
+function CasPicker({cas,label,primary}:{cas:{step:string;read:(f:File)=>void};label:string;primary?:boolean}){
+  return <label className={primary?'btn primary':'link'} aria-disabled={!!cas.step||undefined}>{primary&&<FileUp size={18} aria-hidden="true"/>}{label}
+    <input type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="CAS PDF" disabled={!!cas.step} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)cas.read(f);}}/></label>;
 }
 
 /** What an import will change, checked against the statement's own totals, before anything is saved. */
