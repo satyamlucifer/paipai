@@ -1,6 +1,6 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { Briefcase, Check, Landmark, ChevronLeft, Download, FileUp, Footprints, FolderLock, Lock, MessageSquareText, Plus, RotateCcw, ShieldCheck, Tag, Target, Trash2, Upload, Users, X, ChevronRight } from 'lucide-react';
+import { Briefcase, Check, Landmark, ChevronLeft, Download, FileUp, Footprints, FolderLock, Lock, MessageSquareText, Plus, Repeat, RotateCcw, ShieldCheck, Tag, Target, Trash2, Upload, Users, X, ChevronRight } from 'lucide-react';
 import { istToday, parseMoney, peopleOf, summarize } from '@/lib/ledger';
 import { defaultPersonal, spending } from '@/lib/personal';
 import { isPhoneApp, smsStatus } from '@/lib/client-data';
@@ -10,26 +10,32 @@ import { AccountPage, syncLine } from './account';
 import { CatIcon, Empty, Ring, Row, Section, Seg, Sheet, TxRow, money, monthName, shortDate, useBack, useBackup } from './kit';
 import { StatementPage } from './statement';
 import { PortfolioPage } from './portfolio';
+import { RecurringPage, useRecurring } from './recurring';
+import { ReminderRow } from './reminder';
+import { InstallRow } from './install';
 import { ReviewPage } from './review';
 
-export type Page='statement'|'portfolio'|'account'|'review'|'habits'|'income'|'people'|'plan'|'categories'|'backup'|'deleted'|'privacy';
+export type Page='statement'|'portfolio'|'recurring'|'account'|'review'|'habits'|'income'|'people'|'plan'|'categories'|'backup'|'deleted'|'privacy';
 const personalOf=(ctx:Ctx)=>ctx.data.personal||defaultPersonal();
 
 export function MoreScreen({ctx}:{ctx:Ctx}){
   const backup=useBackup(),state=personalOf(ctx),pending=ctx.sms.inbox.ready.length,sms=ctx.sms.status,deleted=ctx.data.transactions.filter(t=>t.deleted).length;
+  const recurring=useRecurring(ctx),perMonth=recurring.reduce((n,r)=>n+r.perMonth,0);
   return <div className="screen">
     <header className="appbar"><h1>More</h1></header>
     <button className="card profile tap" onClick={()=>ctx.open('account')}><span className="avatar">{ctx.cloud.account?(ctx.cloud.account.name||ctx.cloud.account.email)[0]?.toUpperCase():'₹'}</span>
       <div><strong>{ctx.cloud.account?.name||'Account & sync'}</strong><small>{ctx.cloud.account?syncLine(ctx.cloud):'Sign in to back up and sync'}</small></div><ChevronRight size={18}/></button>
+    <InstallRow/>
     <Section title="Add payments"><div className="card list"><Row icon={<MessageSquareText size={20}/>} tone="green" title="Review & SMS capture" badge={pending||undefined} onClick={()=>ctx.open('review')}
       sub={!sms.supported?(isPhoneApp()?'Share or paste bank SMS':'Paste bank SMS text'):sms.granted?`Capture on · ${pending} to review`:sms.blocked?'Blocked by Android · tap to fix':'Off · tap to set up'}/>
-      <Row icon={<FileUp size={20}/>} tone="blue" title="Import statement" sub="From your bank's CSV, checked for duplicates" onClick={()=>ctx.open('statement')}/></div></Section>
+      <Row icon={<FileUp size={20}/>} tone="blue" title="Import statement" sub="From your bank's CSV, checked for duplicates" onClick={()=>ctx.open('statement')}/><ReminderRow/></div></Section>
     <Section title="Track"><div className="card list">
       <Row icon={<Footprints size={20}/>} tone="teal" title="Habits & tasks" sub={`${state.habits.filter(h=>!h.archived).length} habits · ${state.tasks.filter(t=>!t.done).length} open tasks`} onClick={()=>ctx.open('habits')}/>
       <Row icon={<Briefcase size={20}/>} tone="blue" title="Income & business" sub="Salary, freelance and sales streams" onClick={()=>ctx.open('income')}/>
       <Row icon={<Users size={20}/>} tone="amber" title="People & splits" sub={peopleOf(ctx.data.transactions).join(', ')||'Split bills and see who owes you'} onClick={()=>ctx.open('people')}/></div></Section>
     <Section title="Plan"><div className="card list">
       <Row icon={<Target size={20}/>} tone="green" title="Savings plan" sub={state.plan.ceiling||state.plan.rd||state.plan.sip?`${money(state.plan.ceiling)} ceiling · ${monthName(state.plan.start,'short')} – ${monthName(state.plan.end,'short')}`:'Not set up · a monthly ceiling and savings goals'} onClick={()=>ctx.open('plan')}/>
+      <Row icon={<Repeat size={20}/>} tone="teal" title="Repeating payments" sub={recurring.length?`${recurring.length} found · about ${money(perMonth)} a month`:'Rent, subscriptions, SIPs and recharges'} onClick={()=>ctx.open('recurring')}/>
       <Row icon={<Landmark size={20}/>} tone="blue" title="Portfolio" sub={(()=>{const p=ctx.data.portfolio,n=(p?.funds.length||0)+(p?.assets.length||0);return n?`${n} holding${n===1?'':'s'} · net worth`:'Mutual funds, FDs, EPF and more';})()} onClick={()=>ctx.open('portfolio')}/>
       <Row icon={<Tag size={20}/>} tone="purple" title="Categories" sub={`${ctx.data.categories.length} categories`} onClick={()=>ctx.open('categories')}/></div></Section>
     <Section title="Data & privacy"><div className="card list">
@@ -41,10 +47,10 @@ export function MoreScreen({ctx}:{ctx:Ctx}){
   </div>;
 }
 
-export const PAGE_TITLES:Record<Page,string>={statement:'Import statement',portfolio:'Portfolio',account:'Account & sync',review:'Review',habits:'Habits & tasks',income:'Income & business',people:'People & splits',plan:'Savings plan',categories:'Categories',backup:'Backup & restore',deleted:'Recently deleted',privacy:'Privacy'};
+export const PAGE_TITLES:Record<Page,string>={statement:'Import statement',portfolio:'Portfolio',recurring:'Repeating payments',account:'Account & sync',review:'Review',habits:'Habits & tasks',income:'Income & business',people:'People & splits',plan:'Savings plan',categories:'Categories',backup:'Backup & restore',deleted:'Recently deleted',privacy:'Privacy'};
 /** A More page's content, without the phone's back bar: the desktop layout shows it in its own frame. */
 export function PageBody({page,ctx}:{page:Page;ctx:Ctx}){
-  const body:Record<Page,()=>ReactNode>={statement:()=><StatementPage ctx={ctx}/>,portfolio:()=><PortfolioPage ctx={ctx}/>,account:()=><AccountPage ctx={ctx}/>,review:()=><ReviewPage ctx={ctx}/>,habits:()=><HabitsPage ctx={ctx}/>,income:()=><IncomePage ctx={ctx}/>,people:()=><PeoplePage ctx={ctx}/>,plan:()=><PlanPage ctx={ctx}/>,
+  const body:Record<Page,()=>ReactNode>={statement:()=><StatementPage ctx={ctx}/>,portfolio:()=><PortfolioPage ctx={ctx}/>,recurring:()=><RecurringPage ctx={ctx}/>,account:()=><AccountPage ctx={ctx}/>,review:()=><ReviewPage ctx={ctx}/>,habits:()=><HabitsPage ctx={ctx}/>,income:()=><IncomePage ctx={ctx}/>,people:()=><PeoplePage ctx={ctx}/>,plan:()=><PlanPage ctx={ctx}/>,
     categories:()=><CategoriesPage ctx={ctx}/>,backup:()=><BackupPage ctx={ctx}/>,deleted:()=><DeletedPage ctx={ctx}/>,privacy:()=><PrivacyPage/>};
   return <>{body[page]()}</>;
 }

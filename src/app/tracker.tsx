@@ -5,6 +5,7 @@ import { ChartPie, Check, House, LayoutGrid, Plus, ReceiptText, Target, X } from
 import { readData, changeData, isPhoneApp, saveExport, chooseBackupFile, replaceData } from '@/lib/client-data';
 import { parseBackup, type Snapshot } from '@/lib/mobile-store';
 import { defaultPersonal } from '@/lib/personal';
+import { reminderSummary } from '@/lib/reminder';
 import { istToday, type Transaction } from '@/lib/ledger';
 import { draftFor, fromText, type Hints, type Suggestion } from '@/capture/sms';
 import { newTransactionId } from '@/lib/transaction-id';
@@ -15,6 +16,7 @@ import { MoreScreen, PageView, type Page } from './ui/more';
 import { AddSheet } from './ui/add-sheet';
 import { SignInPrompt } from './ui/signin-prompt';
 import { LogoMark } from './ui/logo';
+import { startWebApp } from './ui/install';
 import { useCloud, type Cloud } from './ui/account';
 import { DesktopApp, SignInPage, useDesktop } from './desktop/shell';
 
@@ -33,11 +35,11 @@ function planMonths(data:Snapshot|null){
 
 export default function Tracker(){
   const [data,setData]=useState<Snapshot|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-  // Opened from the payment notification (review) or from Share in Messages (share).
+  // Opened from the payment notification (review), the evening reminder (add) or from Share in Messages (share).
   const [launch]=useState(()=>typeof window!=='undefined'?window.PaisaNative?.launchTarget?.()||'':'');
   const [tab,setTab]=useState<Tab>('home'),[page,setPage]=useState<Page|null>(launch==='review'?'review':null);
   const [shared,setShared]=useState(()=>launch==='share'?window.PaisaNative?.sharedText?.()||'':'');
-  const [month,setMonth]=useState(istToday().slice(0,7)),[editing,setEditing]=useState<{t?:Transaction;draft?:Suggestion}|null>(null);
+  const [month,setMonth]=useState(istToday().slice(0,7)),[editing,setEditing]=useState<{t?:Transaction;draft?:Suggestion}|null>(launch==='add'?{}:null);
   const [importing,setImporting]=useState<Snapshot|null>(null),[toast,setToast]=useState<{text:string;undo?:string}|null>(null);
   const [signinPrompt,setSigninPrompt]=useState(()=>{if(!isPhoneApp())return false;try{return !localStorage.getItem('paipai-signin-prompted');}catch{return true;}});
   // Community suggestions for UPI IDs in the SMS inbox, fetched by the cloud hook once you are signed in.
@@ -56,7 +58,11 @@ export default function Tracker(){
     return()=>{delete window.paisaBack;document.removeEventListener('keydown',key);};
   },[tab]);
   // A tap on the payment notification opens Review, also when PaiPai is already running.
-  useEffect(()=>{window.paipaiOpen=()=>{if(window.PaisaNative?.launchTarget?.()==='share')setShared(window.PaisaNative?.sharedText?.()||'');else setPage('review');};return()=>{delete window.paipaiOpen;};},[]);
+  useEffect(()=>{window.paipaiOpen=()=>{const target=window.PaisaNative?.launchTarget?.();if(target==='share')setShared(window.PaisaNative?.sharedText?.()||'');else if(target==='add')setEditing({});else setPage('review');};return()=>{delete window.paipaiOpen;};},[]);
+  // The web app installs and opens offline (production only, so development never serves a stale copy).
+  useEffect(()=>{if(!isPhoneApp()&&process.env.NODE_ENV==='production')startWebApp();},[]);
+  // The evening reminder reads this summary on its own, without opening PaiPai.
+  useEffect(()=>{if(data)window.PaisaNative?.setReminderSummary?.(JSON.stringify(reminderSummary(data,istToday())));},[data]);
   useEffect(()=>{
     // Back from Google's account picker or a file picker, a second tap meant for that screen can land on the page
     // underneath (People & splits on More, for example). Ignore taps for half a second after the app resumes.

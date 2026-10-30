@@ -50,7 +50,7 @@ See [the product review](docs/PRODUCT_REVIEW.md) for scope and accounting decisi
 
 ## Two Android builds (0.7.0)
 
-- **Standard** (`npm run android:apk` → `apk/standard/debug/app-standard-debug.apk`) declares **internet access** for optional sign-in and sync, and no SMS permissions. Bank SMS come in when you share one from Messages (long-press → Share → PaiPai) or paste it on the Review screen. This is the APK to send to the phone through chat.
+- **Standard** (`npm run android:apk` → `apk/standard/debug/app-standard-debug.apk`) declares **internet access** for optional sign-in and sync, notifications and run-at-startup for the optional evening reminder (`ReminderReceiver`), and no SMS permissions. Bank SMS come in when you share one from Messages (long-press → Share → PaiPai) or paste it on the Review screen. This is the APK to send to the phone through chat.
 - **SMS** (`npm run android:apk:sms` → `apk/sms/debug/app-sms-debug.apk`) adds automatic capture (READ_SMS, RECEIVE_SMS, notifications). In India, Google Play Protect blocks apps declaring SMS permissions when they are sideloaded from a browser, messaging app or file manager, and Android 15+ locks the SMS permission for such installs. Install this build only over USB: `~/Library/Android/sdk/platform-tools/adb install -r android/app/build/outputs/apk/sms/debug/app-sms-debug.apk`. If SMS still shows "Restricted setting": App info → ⋮ → Allow restricted settings.
 - Both builds share the app ID and signing key, so either installs over the other and keeps your data.
 

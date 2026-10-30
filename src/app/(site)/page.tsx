@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { ArrowRight, BadgeCheck, Ban, BookUser, Coffee, CopyCheck, FileUp, KeyRound, Landmark, Lock, MessageSquareText, RefreshCw, Smartphone, Split, Target, Trash2, Users, UtensilsCrossed } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Ban, BellRing, BookUser, Coffee, CopyCheck, FileUp, KeyRound, Landmark, Lock, MessageSquareText, RefreshCw, Repeat, Smartphone, Split, Target, Trash2, Users, UtensilsCrossed } from 'lucide-react';
 import { APP, EMAIL, Footer, Header } from './chrome';
 // Screenshots use made-up data: the phone ones from `npm run store:images`, the laptop one from the signed-in web app.
 import desktop from './shots/desktop.png';
@@ -18,6 +18,9 @@ const FEATURES=[
   [FileUp,'Import bank statements','Bring in a month from your bank’s CSV. You check every row before it is added.'],
   [CopyCheck,'Never counted twice','The same payment from an SMS, a statement and your own typing is flagged, and merges in one tap.'],
   [Landmark,'Net worth in one place','Add your mutual funds and PaiPai values them with AMFI’s daily NAV, alongside FDs, EPF, gold and more.'],
+  [Repeat,'Know what’s due','Rent, subscriptions, SIPs and recharges that repeat are spotted for you, with what’s still due this month.'],
+  [BellRing,'An evening nudge','One optional reminder a day on Android, only when nothing is logged, something needs a check or a payment is due tomorrow.'],
+  [Smartphone,'Install it anywhere','On an iPhone or a laptop, add the web app to your home screen. It opens full screen, even offline.'],
 ] as const;
 
 const SHOTS=[[home,'Home','Today and this month at a glance'],[share,'Share an SMS','The entry is drafted for you'],[budgets,'Budgets','What’s left in each category'],[insights,'Insights','Where your money went']] as const;
@@ -26,7 +29,7 @@ const FAQ=[
   ['Is PaiPai free?','Yes. There are no ads and no paid plan.'],
   ['Does PaiPai connect to my bank account?','No. PaiPai never asks for bank logins. It works from the SMS your bank already sends you, and from what you add yourself.'],
   ['Which banks does it understand?','PaiPai reads transaction SMS from many Indian banks and cards. If it can’t read one, it says so, and you can add the entry in a few taps.'],
-  ['Is there an iPhone app?','Not yet. On an iPhone, open the web app in Safari: on a small screen it works like the phone app.'],
+  ['Is there an iPhone app?','Not yet. In Safari, open the web app and tap Share → Add to Home Screen: it opens full screen like an app and works offline.'],
   ['What does “Help others categorise payments” share?','Only if you turn it on: a scrambled version of each UPI ID you pay, with the category and tags you gave it. Never amounts, names or notes. A suggestion appears only when at least 5 people agree.'],
   ['How do I delete my data?','Open Account & sync and choose Delete account. Everything synced to your account is deleted. Export a backup first if you want a copy.'],
 ];

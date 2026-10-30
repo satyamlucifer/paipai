@@ -4,6 +4,7 @@ import { ArrowDownLeft, ArrowUpRight, ChevronRight, Download, Footprints, Lock, 
 import { istToday, summarize, type Category, type Transaction } from '@/lib/ledger';
 import { DuplicatesNotice } from './duplicates';
 import { NetWorthCard } from './portfolio';
+import { DueThisMonth } from './recurring';
 import { defaultPersonal, effectiveCategories, insights } from '@/lib/personal';
 import { budgetStatus, compareMonths, dailySeries, dayGroups, monthPace, topPayees, weekdayPattern } from '@/lib/insights';
 import { LogoMark } from './logo';
@@ -44,6 +45,7 @@ export function HomeScreen({ctx}:{ctx:Ctx}){
     {watch.length>0&&<Section title="Watch these" action={<button className="link" onClick={()=>ctx.go('budgets')}>Budgets</button>}><div className="card list">{watch.map(({c,st})=><div className="watch" key={c.name}>
       <CatIcon category={c.name}/><span className="budget-main"><span className="spread"><strong>{c.name}</strong><span className="tabular">{money(c.actual)} <small>/ {money(c.monthly_budget_paise)}</small></span></span>
       <Bar value={c.actual} max={c.monthly_budget_paise} tone={st.tone}/><small className={`note ${st.tone}`}>{st.tone==='over'?`${money(c.actual-c.monthly_budget_paise)} over budget`:`On pace for ${money(st.projected||0)}`}</small></span></div>)}</div></Section>}
+    {current&&<DueThisMonth ctx={ctx}/>}
     <Section title="Recent" action={recent.length?<button className="link" onClick={()=>ctx.go('activity')}>See all</button>:undefined}>{recent.length?<div className="card list">{recent.map(t=><TxRow key={t.id} t={t} onClick={()=>ctx.edit(t)}/>)}</div>
       :<Empty icon={<ReceiptText size={26}/>} title="Nothing recorded yet" text="Tap + to add your first expense, or turn on SMS capture." />}</Section>
     {month>=plan.start&&month<=plan.end&&(plan.rd>0||plan.sip>0||s.plannedEmergency>0)&&<Section title="Savings plan" action={<button className="link" onClick={()=>ctx.open('plan')}>Plan</button>}>

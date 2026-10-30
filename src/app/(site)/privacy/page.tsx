@@ -10,7 +10,7 @@ export default function Privacy(){
     <Header/>
     <main className="wrap doc">
       <h1>Privacy policy</h1>
-      <p className="updated">Last updated 29 October 2026</p>
+      <p className="updated">Last updated 30 October 2026</p>
       <p>PaiPai is an expense tracker for Android and the web, made by an independent developer in India. This policy explains what PaiPai collects, why, where it is kept, and how to delete it. Questions: <Mail/>.</p>
 
       <div className="short"><h2>The short version</h2><ul>
@@ -27,6 +27,7 @@ export default function Privacy(){
       <p>The entries, categories, budgets, savings plan, habits, tasks and settings you create, and the funds and other assets you add to Portfolio (scheme, units, amount invested, and values you enter). Entries can include amounts, dates, descriptions, notes, tags, account names, who you paid (including their UPI ID) and the names of people you split costs with. They are stored on your device and, while you’re signed in, synced to your account.</p>
       <h3>Bank SMS</h3>
       <p>When you share or paste a bank SMS into PaiPai, it reads the message on your device to draft an entry. The message text stays on your device. What syncs is the entry you keep, the sender’s name (for example “From SMS · AD-BANK”), the masked account or card number the bank shows (like XX1234) with the account name you gave it, and the IDs or one-way fingerprints of messages already handled, so they aren’t added twice.</p>
+      <p>If you turn on the evening reminder in the Android app, the phone keeps a short summary for it (the date of your latest entry, how many entries need a check, and repeating payments due soon) and shows the notification itself. The summary never leaves your phone.</p>
       <h3>Community suggestions</h3>
       <p>If you turn on <b>Help others categorise payments</b>, then for each UPI ID you’ve paid, PaiPai stores a scrambled code made from the UPI ID with a secret key (so the ID itself isn’t stored), together with the category and tags of your latest expense to it. Never amounts, dates, names or notes. It is linked to your account so it can be removed when you turn the setting off or delete your account. Others see a suggestion only when at least 5 people agree on it, and never who contributed.</p>
       <p>When PaiPai meets a UPI ID you haven’t categorised, the app sends that UPI ID to our server to ask for a suggestion. This happens whether or not you share. The server uses it only for that lookup and doesn’t store it.</p>

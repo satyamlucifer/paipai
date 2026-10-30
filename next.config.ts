@@ -19,6 +19,9 @@ const config: NextConfig = {
       {key: 'X-Frame-Options', value: 'DENY'},
       {key: 'Referrer-Policy', value: 'no-referrer'},
       {key: 'Cache-Control', value: 'no-store'},
+    ]},{source: '/sw.js', headers: [
+      {key: 'Content-Type', value: 'application/javascript; charset=utf-8'},
+      {key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self'"},
     ]}];
   },
 };

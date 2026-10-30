@@ -45,7 +45,7 @@ async function open(page:Page,target=''){
   await page.addInitScript(({snapshot,target,sms})=>{
     window.PaisaNative={readSnapshot:()=>localStorage.getItem('ledger')||JSON.stringify(snapshot),writeSnapshot:data=>{localStorage.setItem('ledger',data);return '{"ok":true}';},exportFile:()=>{},importFile:()=>{},
       backupStatus:()=>'{"enabled":true,"lastSuccess":"2026-10-29T09:00:00Z"}',chooseBackupFolder:()=>{},openAppSettings:()=>{},launchTarget:()=>target,sharedText:()=>sms,apiOrigin:()=>'https://paipai-web.vercel.app',readAuth:()=>'demo-session',saveAuth:()=>{},clearAuth:()=>{},
-      smsStatus:()=>JSON.stringify({available:false,granted:false,asked:false,notifications:false,version:'0.9.0'})};
+      smsStatus:()=>JSON.stringify({available:false,granted:false,asked:false,notifications:false,version:'0.10.0'})};
   },{snapshot:{version:2 as const,transactions,categories,candidates:[],analysis:{months:{}}},target,sms});
   await page.goto(appUrl);await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
 }
@@ -70,6 +70,14 @@ test('Play Store images',async({page,browser})=>{
   const logo='<svg xmlns="http://www.w3.org/2000/svg" viewBox="13 13 82 82"><path fill="#0B7A55" d="M0,0h108v108h-108z"/><g transform="translate(3.2 3.5) translate(55 53) scale(1.05) translate(-55 -53)"><path fill="#fff" d="M36,30.5Q36,29 37.5,29H45V74.5A4.5,4.5 0 0 1 36,74.5Z"/><path fill="none" stroke="#fff" stroke-width="9" d="M67.449,48.177A13.5,13.5 0 1 1 52.823,33.551"/><path fill="none" stroke="#FFB547" stroke-width="9" d="M57.177,31.551A13.5,13.5 0 0 1 69.449,43.823"/></g></svg>';
   const art=await browser.newPage({viewport:{width:512,height:512},deviceScaleFactor:1});
   await art.setContent(`<body style="margin:0">${logo.replace('<svg ','<svg width="512" height="512" ')}</body>`);await art.screenshot({path:`${out}/icon-512.png`});
+  // The web app's install icons: the same square, the web app's Apple touch icon, and a maskable one drawn on the
+  // whole 108dp canvas so the mark stays inside the circle a launcher may cut it to.
+  await fs.mkdir('public/icons',{recursive:true});
+  for(const [file,size,box] of [['public/icons/icon-192.png',192,'13 13 82 82'],['public/icons/icon-512.png',512,'13 13 82 82'],['public/icons/maskable-512.png',512,'0 0 108 108'],['src/app/(app)/apple-icon.png',180,'13 13 82 82']] as const){
+    await art.setViewportSize({width:size,height:size});
+    await art.setContent(`<body style="margin:0">${logo.replace('viewBox="13 13 82 82"',`viewBox="${box}"`).replace('<svg ',`<svg width="${size}" height="${size}" `)}</body>`);
+    await art.screenshot({path:file});
+  }
   const home=(await fs.readFile(`${out}/1-home.jpg`)).toString('base64');
   await art.setViewportSize({width:1024,height:500});
   await art.setContent(`<body style="margin:0;font-family:system-ui,sans-serif"><div style="width:1024px;height:500px;display:flex;align-items:center;gap:56px;padding:0 64px;box-sizing:border-box;background:linear-gradient(135deg,#0B7A55,#1F4F3D);color:#F1F5E9;overflow:hidden">

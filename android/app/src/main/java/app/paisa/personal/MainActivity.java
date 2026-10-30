@@ -52,7 +52,7 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_FILE = 41;
     private static final int IMPORT_FILE = 42;
     private static final int RECOVERY_FOLDER = 43;
-    private static final int SMS_PERMISSION = 44;
+    private static final int SMS_PERMISSION = 44, NOTIFY_PERMISSION = 45;
     private static final int MAX_BYTES = 20 * 1024 * 1024;
     private WebView webView;
     private volatile boolean pageReady;
@@ -74,6 +74,7 @@ public final class MainActivity extends Activity {
         database=new LedgerStore(this);
         recovery=new RecoveryCopies(this);
         secrets=new SecureStore(this);
+        ReminderReceiver.schedule(this); // in case a force stop cleared the alarm
         ledger = new AtomicFile(new File(getFilesDir(), "ledger.json"));
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(243,245,242));
@@ -205,6 +206,15 @@ public final class MainActivity extends Activity {
             runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",getPackageName(),null)));}
                 catch(Exception e){Toast.makeText(MainActivity.this,"Open Settings → Apps → PaiPai.",Toast.LENGTH_LONG).show();}});
         }
+        @JavascriptInterface public String reminder(){return ReminderReceiver.status(MainActivity.this);}
+        /** Turning the reminder on asks for notification permission (Android 13+); the page hears back through window.paipaiReminder. */
+        @JavascriptInterface public void setReminder(boolean on,int hour,int minute){
+            if(hour<0||hour>23||minute<0||minute>59)return;
+            ReminderReceiver.configure(MainActivity.this,on,hour,minute);
+            if(on&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                runOnUiThread(()->requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFY_PERMISSION));
+        }
+        @JavascriptInterface public void setReminderSummary(String json){if(json!=null&&json.length()<8000)ReminderReceiver.saveSummary(MainActivity.this,json);}
         @JavascriptInterface public String launchTarget(){String target=launchTarget;launchTarget=null;return target==null?"":target;}
         @JavascriptInterface public String sharedText(){String text=sharedText;sharedText=null;return text==null?"":text;}
         @JavascriptInterface public void chooseBackupFolder(){
@@ -275,6 +285,7 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){
         super.onRequestPermissionsResult(requestCode,permissions,results);
         if(requestCode==SMS_PERMISSION)webView.evaluateJavascript("window.paipaiSmsPermission&&window.paipaiSmsPermission()",null);
+        if(requestCode==NOTIFY_PERMISSION)webView.evaluateJavascript("window.paipaiReminder&&window.paipaiReminder()",null);
     }
     @Override protected void onResume(){
         super.onResume();SmsCapture.clear(this);
@@ -302,7 +313,8 @@ public final class MainActivity extends Activity {
     private void signInResult(String json){if(!isDestroyed())webView.evaluateJavascript("window.paipaiSignIn&&window.paipaiSignIn("+JSONObject.quote(json)+")",null);}
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);setIntent(intent);
-        if(!takeShare(intent)){if(!"review".equals(intent.getStringExtra("open")))return;launchTarget="review";}
+        // From the payment notification (review) or the evening reminder (add when nothing is logged today, else just home).
+        if(!takeShare(intent)){String open=intent.getStringExtra("open");if(!"review".equals(open)&&!"add".equals(open))return;launchTarget=open;}
         webView.evaluateJavascript("window.paipaiOpen&&window.paipaiOpen()",null);
     }
     /** A bank SMS shared from Messages: the permission-free way in. The page parses it and asks before saving. */

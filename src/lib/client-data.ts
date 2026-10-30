@@ -5,8 +5,10 @@ import { fingerprint, type RawSms } from '../capture/sms';
 declare global {
   interface Window {PaisaNative?:{readSnapshot:()=>string;writeSnapshot:(data:string)=>string;exportFile:(name:string,mime:string,content:string)=>void;importFile:()=>void;chooseBackupFolder?:()=>void;backupStatus?:()=>string;smsStatus?:()=>string;requestSms?:()=>void;scanSms?:(since:string)=>void;openAppSettings?:()=>void;launchTarget?:()=>string;sharedText?:()=>string;
     /** Sign-in: the server address this build talks to, Google's account picker, and the session kept encrypted on the phone. */
-    apiOrigin?:()=>string;dataOwner?:()=>string;claimDataOwner?:(id:string)=>string;signInWithGoogle?:(clientId:string,nonce:string)=>void;readAuth?:()=>string;saveAuth?:(token:string)=>void;clearAuth?:()=>void};paisaBack?:()=>boolean;paisaImportResult?:(text:string,error:string)=>void;
-    paipaiSms?:(json:string)=>void;paipaiSignIn?:(json:string)=>void;paipaiSmsPermission?:()=>void;paipaiResume?:()=>void;paipaiOpen?:()=>void}
+    apiOrigin?:()=>string;dataOwner?:()=>string;claimDataOwner?:(id:string)=>string;signInWithGoogle?:(clientId:string,nonce:string)=>void;readAuth?:()=>string;saveAuth?:(token:string)=>void;clearAuth?:()=>void;
+    /** The evening reminder: its settings (JSON), turning it on or off, and the summary it is built from. */
+    reminder?:()=>string;setReminder?:(on:boolean,hour:number,minute:number)=>void;setReminderSummary?:(json:string)=>void};paisaBack?:()=>boolean;paisaImportResult?:(text:string,error:string)=>void;
+    paipaiSms?:(json:string)=>void;paipaiSignIn?:(json:string)=>void;paipaiSmsPermission?:()=>void;paipaiResume?:()=>void;paipaiOpen?:()=>void;paipaiReminder?:()=>void}
 }
 export const isPhoneApp=()=>typeof window!=='undefined'&&!!window.PaisaNative;
 const BROWSER_KEY='paipai-data';

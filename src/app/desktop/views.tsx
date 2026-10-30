@@ -9,6 +9,7 @@ import { Bar, CatIcon, inflow, kindLabel, money, monthName, neutralKind, shortDa
 import { BudgetSheet } from '../ui/screens';
 import { DuplicatesNotice } from '../ui/duplicates';
 import { NetWorthCard } from '../ui/portfolio';
+import { DueThisMonth } from '../ui/recurring';
 import { BarList, Columns, SpendLine } from './charts';
 
 export interface TxFilter {category?:string}
@@ -58,6 +59,7 @@ export function Overview({ctx,show}:{ctx:Ctx;show:(f:TxFilter)=>void}){
       <Stat label="Net" value={`${s.income-s.spent<0?'−':''}${money(Math.abs(s.income-s.spent))}`} sub="Income minus spending"/>
     </div>
     <NetWorthCard ctx={ctx}/>
+    <DueThisMonth ctx={ctx}/>
     <Card title="Spending through the month" className="span-2">
       {upTo||p.rows.length?<SpendLine days={days} now={cumulative(s.rows,month).slice(0,upTo)} before={cumulative(p.rows,prev)} beforeName={monthName(prev,'short')}
         budget={budget||undefined} label={d=>`${d} ${monthName(month,'short')}`}/>:<p className="muted">Nothing recorded for this month yet.</p>}

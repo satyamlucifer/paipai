@@ -97,7 +97,8 @@ export function mergeDoc(id:Doc,local:unknown,remote:unknown,localNewer:boolean)
     const o=older as PersonalState,n=newer as PersonalState,months={...o.monthBudgets},logs={...o.habitLogs};
     for(const [m,b] of Object.entries(n.monthBudgets))months[m]={...months[m],...b};
     for(const [d,l] of Object.entries(n.habitLogs))logs[d]={...logs[d],...l};
-    return {...n,monthBudgets:months,habitLogs:logs,habits:unionBy(o.habits,n.habits,h=>h.id),tasks:unionBy(o.tasks,n.tasks,t=>t.id)};
+    return {...n,monthBudgets:months,habitLogs:logs,habits:unionBy(o.habits,n.habits,h=>h.id),tasks:unionBy(o.tasks,n.tasks,t=>t.id),
+      ...(o.notRecurring||n.notRecurring?{notRecurring:[...new Set([...(o.notRecurring||[]),...(n.notRecurring||[])])]}:{})};
   }
   return newer;
 }

@@ -13,6 +13,8 @@ export const personalSchema=z.object({
   habits:z.array(z.object({id:z.string().min(1),name:z.string().trim().min(1).max(80),target:z.number().int().min(1).max(100000),unit:z.string().max(20),archived:z.boolean().optional()})),
   habitLogs:z.record(validDay,z.record(z.string(),z.number().int().min(0).max(100000))),
   tasks:z.array(z.object({id:z.string().min(1),title:z.string().trim().min(1).max(160),date:validDay,done:z.boolean()})),
+  /** Repeating-payment keys (payee~cadence) you said are not repeating. */
+  notRecurring:z.array(z.string().min(1).max(300)).max(1000).optional(),
 });
 export type PersonalState=z.infer<typeof personalSchema>;
 /** What a new install starts with. Restoring a backup or signing in brings your own categories instead. */
@@ -26,7 +28,7 @@ export function effectiveCategories(categories:Category[],state:PersonalState,mo
   const fromPlan=(c:Category)=>/^rd$/i.test(c.name)?state.plan.rd:/^sip$/i.test(c.name)?state.plan.sip:/^emergency fund$/i.test(c.name)?Math.max(0,state.plan.income-state.plan.ceiling-state.plan.rd-state.plan.sip):undefined;
   return categories.map(c=>({...c,monthly_budget_paise:state.monthBudgets[month]?.[c.name]??(planned?fromPlan(c):undefined)??c.monthly_budget_paise}));
 }
-export const personalActions=['plan','monthly-budget','category','habit','habit-log','task','task-delete'];
+export const personalActions=['plan','monthly-budget','category','habit','habit-log','task','task-delete','not-recurring'];
 export function updatePersonal(current:PersonalState,categories:Category[],input:unknown){
   const state=structuredClone(current),cats=structuredClone(categories);
   const raw=z.object({action:z.string()}).passthrough().parse(input);
@@ -51,6 +53,7 @@ export function updatePersonal(current:PersonalState,categories:Category[],input
     const task=personalSchema.shape.tasks.element.parse(raw.task);
     const i=state.tasks.findIndex(t=>t.id===task.id);if(i<0)state.tasks.push(task);else state.tasks[i]=task;
   }else if(raw.action==='task-delete')state.tasks=state.tasks.filter(t=>t.id!==z.string().parse(raw.id));
+  else if(raw.action==='not-recurring')state.notRecurring=[...new Set([...(state.notRecurring||[]),z.object({key:z.string().min(1).max(300)}).parse(raw).key])];
   else throw new Error('Unknown action.');
   return {personal:personalSchema.parse(state),categories:cats};
 }
