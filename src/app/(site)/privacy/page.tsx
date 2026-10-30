@@ -11,7 +11,7 @@ export default function Privacy(){
     <main className="wrap doc">
       <h1>Privacy policy</h1>
       <p className="updated">Last updated 30 October 2026</p>
-      <p>PaiPai is an expense tracker for Android and the web, made by an independent developer in India. This policy explains what PaiPai collects, why, where it is kept, and how to delete it. Questions: <Mail/>.</p>
+      <p>PaiPai is a money manager (spending, budgets and net worth) for Android and the web, made by an independent developer in India. This policy explains what PaiPai collects, why, where it is kept, and how to delete it. Questions: <Mail/>.</p>
 
       <div className="short"><h2>The short version</h2><ul>
         <li>Your entries are yours. When you sign in, they sync to your PaiPai account so you can use them on your phone and on the web.</li>

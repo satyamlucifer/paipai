@@ -1,6 +1,6 @@
 # PaiPai
 
-A personal expense tracker for India: bank SMS become entries you confirm, with budgets, splits, savings plans and insights. The Android app works offline on its own data; signing in with Google syncs it with other devices and the web tracker. Nothing in the code is specific to one person: a new install starts with generic categories (`src/lib/default-categories.json`), no plan, no habits and no people.
+A personal money manager for India: bank SMS become entries you confirm, with budgets, splits, savings plans, insights and net worth. The Android app works offline on its own data; signing in with Google syncs it with other devices and the web tracker. Nothing in the code is specific to one person: a new install starts with generic categories (`src/lib/default-categories.json`), no plan, no habits and no people.
 
 ## Run
 

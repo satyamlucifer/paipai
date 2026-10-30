@@ -13,9 +13,9 @@ Copy-paste text for Play Console, plus the answers for each declaration. Images 
 
 ## Store listing
 
-**App name** (30): `PaiPai: Expense Tracker`
+**App name** (30): `PaiPai: Money Manager`
 
-**Short description** (80): `Every rupee accounted for: bank SMS to entries, budgets, insights. Private.`
+**Short description** (80): `Spending, budgets and net worth in one place. Bank SMS and CAS import. Private.`
 
 **Full description** (4000):
 
