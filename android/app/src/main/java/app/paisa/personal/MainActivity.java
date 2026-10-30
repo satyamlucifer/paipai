@@ -52,7 +52,7 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_FILE = 41;
     private static final int IMPORT_FILE = 42;
     private static final int RECOVERY_FOLDER = 43;
-    private static final int SMS_PERMISSION = 44, NOTIFY_PERMISSION = 45;
+    private static final int SMS_PERMISSION = 44, NOTIFY_PERMISSION = 45, PICK_FILE = 46;
     private static final int MAX_BYTES = 20 * 1024 * 1024;
     private WebView webView;
     private volatile boolean pageReady;
@@ -62,6 +62,7 @@ public final class MainActivity extends Activity {
     private SecureStore secrets;
     private byte[] pendingExport;
     private volatile String launchTarget;
+    private android.webkit.ValueCallback<Uri[]> pickedFile;
     private volatile String sharedText;
 
     @Override public void onCreate(Bundle state) {
@@ -98,6 +99,15 @@ public final class MainActivity extends Activity {
         webView.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
         WebViewAssetLoader loader=new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
+        // A page's <input type="file"> (the CAS PDF in Portfolio) opens Android's own picker; the page reads only the file you choose.
+        webView.setWebChromeClient(new android.webkit.WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView view,android.webkit.ValueCallback<Uri[]> callback,FileChooserParams params){
+                if(pickedFile!=null)pickedFile.onReceiveValue(null);
+                pickedFile=callback;
+                try{startActivityForResult(params.createIntent(),PICK_FILE);return true;}
+                catch(Exception e){pickedFile=null;return false;}
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageCommitVisible(WebView view,String url){pageReady=true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -257,6 +267,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==PICK_FILE){if(pickedFile!=null)pickedFile.onReceiveValue(android.webkit.WebChromeClient.FileChooserParams.parseResult(resultCode,data));pickedFile=null;return;}
         if(requestCode==RECOVERY_FOLDER){
             if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
             try{

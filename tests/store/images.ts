@@ -45,7 +45,7 @@ async function open(page:Page,target=''){
   await page.addInitScript(({snapshot,target,sms})=>{
     window.PaisaNative={readSnapshot:()=>localStorage.getItem('ledger')||JSON.stringify(snapshot),writeSnapshot:data=>{localStorage.setItem('ledger',data);return '{"ok":true}';},exportFile:()=>{},importFile:()=>{},
       backupStatus:()=>'{"enabled":true,"lastSuccess":"2026-10-29T09:00:00Z"}',chooseBackupFolder:()=>{},openAppSettings:()=>{},launchTarget:()=>target,sharedText:()=>sms,apiOrigin:()=>'https://paipai-web.vercel.app',readAuth:()=>'demo-session',saveAuth:()=>{},clearAuth:()=>{},
-      smsStatus:()=>JSON.stringify({available:false,granted:false,asked:false,notifications:false,version:'0.10.0'})};
+      smsStatus:()=>JSON.stringify({available:false,granted:false,asked:false,notifications:false,version:'0.11.0'})};
   },{snapshot:{version:2 as const,transactions,categories,candidates:[],analysis:{months:{}}},target,sms});
   await page.goto(appUrl);await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
 }

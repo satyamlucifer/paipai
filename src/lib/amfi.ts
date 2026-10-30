@@ -12,12 +12,13 @@ function navOf(text:string){
 }
 
 /** Every priced scheme in the file, by scheme code. Columns are found by their header names: the file had 6 columns
- *  for years and has 8 now (Plan and Option were added). Category and AMC lines, and schemes without a price, are skipped. */
-export function parseNavAll(text:string):Map<string,FundPrice>{
+ *  for years and has 8 now (Plan and Option were added). Category and AMC lines, and schemes without a price, are skipped.
+ *  `isins`, when given, is filled with each ISIN's scheme code (growth/payout and reinvestment ISINs alike). */
+export function parseNavAll(text:string,isins?:Map<string,string>):Map<string,FundPrice>{
   const lines=text.split(/\r?\n/),head=lines.findIndex(l=>l.startsWith('Scheme Code;'));
   if(head<0)throw new Error('This is not AMFI\'s NAV file.');
   const cols=lines[head].split(';').map(c=>c.trim().toLowerCase()),at=(name:string)=>cols.findIndex(c=>c.startsWith(name));
-  const code=at('scheme code'),name=at('scheme name'),plan=at('plan'),option=at('option'),nav=at('net asset value'),date=at('date');
+  const code=at('scheme code'),name=at('scheme name'),plan=at('plan'),option=at('option'),nav=at('net asset value'),date=at('date'),isinCols=[at('isin div payout'),at('isin div reinvestment')].filter(i=>i>=0);
   if([code,name,nav,date].some(i=>i<0))throw new Error('AMFI changed the NAV file\'s columns.');
   const out=new Map<string,FundPrice>();
   for(const line of lines.slice(head+1)){
@@ -25,6 +26,7 @@ export function parseNavAll(text:string):Map<string,FundPrice>{
     const price=navOf(f[nav]),day=dateOf(f[date]);if(!price||!day)continue;
     const label=[f[name],plan>=0?f[plan]:'',option>=0?f[option]:''].map(s=>s.trim()).filter(Boolean).join(' · ');
     out.set(f[code].trim(),{code:f[code].trim(),name:label,nav:price,date:day});
+    for(const i of isinCols){const isin=f[i].trim();if(isins&&/^IN[A-Z0-9]{10}$/.test(isin))isins.set(isin,f[code].trim());}
   }
   return out;
 }

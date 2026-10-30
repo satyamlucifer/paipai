@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { parseMoney, peopleOf, postingsFor, type Category, type Transaction } from './ledger';
 import { statementMatches, statementRowSchema } from '../imports/statement';
 import { possibleDuplicates } from './duplicates';
-import { ASSET_KINDS, parseUnits, portfolioSchema, type Portfolio } from './portfolio';
+import { ASSET_KINDS, holdingSchema, importStatement, parseUnits, portfolioSchema, type Portfolio } from './portfolio';
 import { makeTransaction } from './validation';
 import { defaultCapture, fingerprint, type CaptureState } from '../capture/sms';
 
@@ -143,8 +143,11 @@ export function applyLocalChange(current:Snapshot,input:unknown,now=Date.now()):
       const r=z.object({id:z.string().min(1).max(60),name:z.string().trim().min(1).max(80),kind:z.enum(ASSET_KINDS),value:z.string(),asOf:dateSchema}).parse(input);
       p.assets=[...p.assets.filter(a=>a.id!==r.id),{id:r.id,name:r.name,kind:r.kind,value:parseMoney(r.value),asOf:r.asOf}];
     }else if(action==='portfolio-asset-remove')p.assets=p.assets.filter(a=>a.id!==z.object({id:z.string()}).parse(input).id);
-    else throw new Error('Unknown portfolio change.');
-    data.portfolio=portfolioSchema.parse(p);
+    else if(action==='portfolio-cas'){
+      const r=z.object({asOf:dateSchema,keys:z.array(z.string().min(1).max(120)).min(1).max(100),holdings:z.array(holdingSchema).max(2000),dropFunds:z.array(z.string().regex(/^\d{1,8}$/)).max(200)}).parse(input);
+      data.portfolio=portfolioSchema.parse(importStatement(p,r));
+    }else throw new Error('Unknown portfolio change.');
+    if(action!=='portfolio-cas')data.portfolio=portfolioSchema.parse(p);
   }else if(action.startsWith('capture-')) {
     // SMS handling is atomic: a failure anywhere leaves the clone, and the saved data, untouched.
     const cap:CaptureState=structuredClone(data.capture||defaultCapture()),seen=new Set(cap.seen);

@@ -17,7 +17,7 @@ const FEATURES=[
   [RefreshCw,'Phone and web, in sync','Sign in with Google and pick up on your laptop where you left off on your phone. Works offline and syncs when you’re back.'],
   [FileUp,'Import bank statements','Bring in a month from your bank’s CSV. You check every row before it is added.'],
   [CopyCheck,'Never counted twice','The same payment from an SMS, a statement and your own typing is flagged, and merges in one tap.'],
-  [Landmark,'Net worth in one place','Add your mutual funds and PaiPai values them with AMFI’s daily NAV, alongside FDs, EPF, gold and more.'],
+  [Landmark,'Net worth in one place','Import your CDSL statement for shares and funds in one go, valued at AMFI’s daily NAV, alongside FDs, EPF, gold and more.'],
   [Repeat,'Know what’s due','Rent, subscriptions, SIPs and recharges that repeat are spotted for you, with what’s still due this month.'],
   [BellRing,'An evening nudge','One optional reminder a day on Android, only when nothing is logged, something needs a check or a payment is due tomorrow.'],
   [Smartphone,'Install it anywhere','On an iPhone or a laptop, add the web app to your home screen. It opens full screen, even offline.'],

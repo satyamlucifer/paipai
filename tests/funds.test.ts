@@ -17,6 +17,7 @@ describe('fund prices endpoint',()=>{
     const ask=async(q:string)=>{const r=await funds(new URL(`https://x/api/funds?${q}`),now);return {status:r.status,body:await r.json()};};
     expect(await ask('q=parag')).toEqual({status:200,body:{funds:[{code:'122639',name:'Parag Parikh Flexi Cap Fund · Direct Plan · Growth',nav:888018,date:'2026-10-28'}]}});
     expect((await ask('codes=135762,999,abc')).body.funds.map((f:{code:string})=>f.code)).toEqual(['135762']);
+    expect((await ask('isins=INF846K01WO1,INE000A01011,junk')).body.funds.map((f:{code:string;isin:string})=>[f.isin,f.code])).toEqual([['INF846K01WO1','135762']]);
     expect(calls).toHaveLength(1);
     now+=7*36e5;await ask('codes=122639');
     expect(calls).toEqual(['https://portal.amfiindia.com/spages/NAVAll.txt','https://portal.amfiindia.com/spages/NAVAll.txt']);

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { textFingerprint, type CaptureState } from '../capture/sms';
 import { extendedTransactionSchema, snapshotSchema, type Snapshot } from './mobile-store';
 import { defaultCategories, type PersonalState } from './personal';
-import type { Portfolio } from './portfolio';
+import { mergeStatements, type Portfolio } from './portfolio';
 
 /** What travels between a device and the server: one transaction, or one whole settings document. */
 export type SyncRecord={kind:'tx'|'doc';id:string;data:unknown;updatedAt:number;deleted:boolean};
@@ -90,7 +90,10 @@ export function mergeDoc(id:Doc,local:unknown,remote:unknown,localNewer:boolean)
   const [older,newer]=localNewer?[remote,local]:[local,remote];
   if(id==='categories')return unionBy(older as Snapshot['categories'],newer as Snapshot['categories'],c=>c.name.toLowerCase());
   if(id==='candidates')return unionBy(older as Snapshot['candidates'],newer as Snapshot['candidates'],c=>c.transaction.id);
-  if(id==='portfolio'){const o=older as Portfolio,n=newer as Portfolio;return {funds:unionBy(o.funds,n.funds,f=>f.code),assets:unionBy(o.assets,n.assets,a=>a.id)};}
+  if(id==='portfolio'){
+    const o=older as Portfolio,n=newer as Portfolio;
+    return {funds:unionBy(o.funds,n.funds,f=>f.code),assets:unionBy(o.assets,n.assets,a=>a.id),...(o.statements||n.statements?mergeStatements(o,n):{})};
+  }
   if(id==='imports')return {seen:[...new Set([...(older as {seen:string[]}).seen,...(newer as {seen:string[]}).seen])]};
   if(id==='capture'){const o=older as CaptureState,n=newer as CaptureState;return {since:n.since,seen:[...new Set([...o.seen,...n.seen])],accounts:{...o.accounts,...n.accounts}};}
   if(id==='personal'){

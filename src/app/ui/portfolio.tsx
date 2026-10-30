@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ChartLine, ChevronRight, Landmark, Plus } from 'lucide-react';
+import { ChartCandlestick, ChartLine, ChevronRight, CircleCheck, Landmark, Plus } from 'lucide-react';
 import type { FundPrice } from '@/lib/amfi';
+import { parseCas, shortName, type CasStatement } from '@/imports/cas';
 import { fetchFunds, savedPrices } from '@/lib/funds-api';
+import { readPdf } from '@/lib/pdf';
 import { istToday } from '@/lib/ledger';
-import { ASSET_KINDS, ASSET_LABELS, portfolioTotals, type Asset, type AssetKind, type Fund } from '@/lib/portfolio';
+import { ASSET_KINDS, ASSET_LABELS, portfolioTotals, type Asset, type AssetKind, type Fund, type Holding, type Portfolio } from '@/lib/portfolio';
 import type { Ctx } from '../tracker';
 import { Empty, Section, Sheet, money, short, shortDate } from './kit';
 
@@ -21,36 +23,84 @@ function usePrices(codes:string){
   },[codes]);
   return {prices,offline};
 }
-const codesOf=(p?:{funds:Fund[]})=>(p?.funds||[]).map(f=>f.code).sort().join(',');
+const codesOf=(p?:Portfolio)=>[...new Set([...(p?.funds||[]).map(f=>f.code),...(p?.holdings||[]).flatMap(h=>h.code?[h.code]:[])])].sort().join(',');
 
 /** Net worth at a glance on Home and the desktop overview, once you hold something. Opens Portfolio. */
 export function NetWorthCard({ctx}:{ctx:Ctx}){
   const p=ctx.data.portfolio,{prices}=usePrices(codesOf(p));
-  if(!p||!p.funds.length&&!p.assets.length)return null;
+  if(!p||!p.funds.length&&!p.assets.length&&!p.holdings?.length)return null;
   const t=portfolioTotals(p,prices);
   return <button className="card networth" onClick={()=>ctx.open('portfolio')}><span className="cat-icon t-blue" aria-hidden="true"><Landmark size={20}/></span>
     <span className="row-main"><small>Net worth</small><strong className="tabular">{money(t.total)}</strong>
-      <small>Mutual funds {short(t.fundsTotal)} · Other assets {short(t.assetsTotal)}{t.asOf?` · NAV ${shortDate(t.asOf)}`:''}</small></span><ChevronRight size={18} aria-hidden="true"/></button>;
+      <small>Mutual funds {short(t.fundsTotal+t.casFundsTotal)}{t.sharesTotal?` · Shares ${short(t.sharesTotal)}`:''} · Other assets {short(t.assetsTotal)}{t.asOf?` · NAV ${shortDate(t.asOf)}`:''}</small></span><ChevronRight size={18} aria-hidden="true"/></button>;
 }
 
-/** Net worth: mutual funds valued with AMFI's daily NAV, plus assets you value yourself. */
+/** Holdings from your statement, one row per security across accounts, largest first. */
+function bySecurity(holdings:ReturnType<typeof portfolioTotals>['holdings']){
+  const rows=new Map<string,{isin:string;name:string;fund:boolean;quantity:number;current:number;accounts:number;nav?:string}>();
+  for(const h of holdings){
+    const row=rows.get(h.isin),fund=h.isin.startsWith('INF');
+    if(row){row.quantity+=h.quantity;row.current+=h.current;row.accounts++;}
+    else rows.set(h.isin,{isin:h.isin,name:fund?h.name:shortName(h.name),fund,quantity:h.quantity,current:h.current,accounts:1,nav:h.price?.date});
+  }
+  return [...rows.values()].sort((a,b)=>b.current-a.current);
+}
+
+type CasReview={statement:CasStatement;holdings:Holding[];dropFunds:Fund[]};
+/** Reads a CAS PDF on this device, matches its funds to AMFI schemes by ISIN (when online), and waits for you to confirm. */
+function useCasImport(ctx:Ctx,p:Portfolio){
+  const [reading,setReading]=useState(false),[problem,setProblem]=useState(''),[file,setFile]=useState<File|null>(null),[locked,setLocked]=useState(false),[review,setReview]=useState<CasReview|null>(null);
+  const read=async(f:File,password?:string)=>{
+    setReading(true);setProblem('');setFile(f);
+    try{
+      const statement=parseCas(await readPdf(await f.arrayBuffer(),password));
+      const isins=[...new Set(statement.holdings.filter(h=>h.isin.startsWith('INF')).map(h=>h.isin))];
+      const found=new Map((isins.length?await fetchFunds({isins}).catch(()=>[]):[]).map(x=>[x.isin,x]));
+      const holdings:Holding[]=statement.holdings.map(h=>{const f=found.get(h.isin);return {...h,asOf:statement.asOf,...(f?{code:f.code,name:f.name}:{})};});
+      setLocked(false);setReview({statement,holdings,dropFunds:p.funds.filter(x=>holdings.some(h=>h.code===x.code))});
+    }catch(e){const m=(e as Error).message;setLocked(/password/i.test(m));setProblem(m);}
+    finally{setReading(false);}
+  };
+  const confirm=async()=>{
+    if(!review)return;
+    const {statement:s,holdings,dropFunds}=review;
+    if(await ctx.mutate({action:'portfolio-cas',asOf:s.asOf,keys:s.accounts.map(a=>a.key),holdings,dropFunds:dropFunds.map(f=>f.code)},'Statement imported'))setReview(null);
+  };
+  return {reading,problem,locked,review,file,read,confirm,cancel:()=>setReview(null)};
+}
+
+/** Net worth: mutual funds valued with AMFI's daily NAV, shares and funds from your CDSL statement, and assets you value yourself. */
 export function PortfolioPage({ctx}:{ctx:Ctx}){
   const p=useMemo(()=>ctx.data.portfolio??{funds:[],assets:[]},[ctx.data.portfolio]);
   const {prices,offline}=usePrices(codesOf(p));
-  const [fund,setFund]=useState<Fund|'new'|null>(null),[asset,setAsset]=useState<Asset|'new'|null>(null);
-  const t=useMemo(()=>portfolioTotals(p,prices),[p,prices]),gain=t.fundsTotal-t.invested;
+  const [fund,setFund]=useState<Fund|'new'|null>(null),[asset,setAsset]=useState<Asset|'new'|null>(null),[password,setPassword]=useState('');
+  const {t,held}=useMemo(()=>{const t=portfolioTotals(p,prices);return {t,held:bySecurity(t.holdings)};},[p,prices]),cas=useCasImport(ctx,p);
   return <div className="stack portfolio">
     <section className="hero small" aria-label="Net worth"><div className="hero-top"><span>Net worth</span>{t.asOf&&<span className="pill">NAV {shortDate(t.asOf)}</span>}</div>
       <span className="amount-big" data-testid="net-worth">{money(t.total)}</span>
-      <div className="hero-stats"><div><small>Mutual funds</small><b>{short(t.fundsTotal)}</b></div><div><small>Other assets</small><b>{short(t.assetsTotal)}</b></div>
-        <div><small>Fund gain</small><b>{t.invested&&!t.missing?`${gain>=0?'+':'−'}${short(Math.abs(gain))}`:'—'}</b></div></div></section>
+      <div className="hero-stats"><div><small>Mutual funds</small><b>{short(t.fundsTotal+t.casFundsTotal)}</b></div><div><small>Shares</small><b>{short(t.sharesTotal)}</b></div>
+        <div><small>Other assets</small><b>{short(t.assetsTotal)}</b></div></div></section>
     {offline&&<p className="note warn">Showing the last prices PaiPai saw{t.asOf?` (${shortDate(t.asOf)})`:''}. Connect to the internet for today’s NAV.</p>}
     {!offline&&t.missing>0&&<p className="note warn">{t.missing} fund{t.missing===1?' has':'s have'} no price yet.</p>}
+    <Section title="From your CAS" action={<label className="link">{cas.reading?'Reading…':held.length?'Import a newer CAS':'Import CAS'}
+      <input type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="CAS PDF" disabled={cas.reading} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)cas.read(f);}}/></label>}>
+      {cas.problem&&<p className="form-error" role="alert">{cas.problem}</p>}
+      {cas.locked&&cas.file&&<form className="card cas-password" onSubmit={e=>{e.preventDefault();if(cas.file)cas.read(cas.file,password);}}>
+        <label className="field"><span>PDF password</span><input type="password" aria-label="PDF password" autoComplete="off" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+        <small className="muted">Usually your PAN in capital letters. It’s used only on this device.</small><button className="btn primary" disabled={!password||cas.reading}>Open</button></form>}
+      {held.length?<><p className="muted">CDSL statement as of {shortDate(t.statementAsOf||'')} · funds at the day’s NAV</p>
+        <div className="card list">{held.map(h=><div className="payee" key={h.isin}>
+          <span className={`cat-icon ${h.fund?'t-green':'t-blue'}`} aria-hidden="true">{h.fund?<ChartLine size={20}/>:<ChartCandlestick size={20}/>}</span>
+          <span className="row-main"><strong>{h.name}</strong><small>{unitsText(h.quantity)} {h.fund?'units':'shares'}{h.accounts>1?` · ${h.accounts} accounts`:''}{h.nav?` · NAV ${shortDate(h.nav)}`:''}</small></span>
+          <b className="tabular">{money(h.current)}</b></div>)}</div></>
+      :<p className="muted">Import the Consolidated Account Statement (CAS) PDF that CDSL emails you each month: your shares, ETFs, bonds and mutual funds in one go. PaiPai reads it on this device.</p>}
+    </Section>
     <Section title="Mutual funds" action={<button className="link" onClick={()=>setFund('new')}>Add fund</button>}>
       {t.funds.length?<div className="card list">{t.funds.map(f=><button className="payee" key={f.code} onClick={()=>setFund(f)}>
         <span className="cat-icon t-green" aria-hidden="true"><ChartLine size={20}/></span>
         <span className="row-main"><strong>{f.name}</strong><small>{unitsText(f.units)} units{f.price?` · NAV ${navText(f.price.nav)}`:''}</small></span>
         <span className="pf-right"><b className="tabular">{f.value===null?'—':money(f.value)}</b>{f.gain!==null&&<small className={f.gain>=0?'gain':'loss'}>{f.gain>=0?'+':'−'}{money(Math.abs(f.gain))}</small>}</span></button>)}</div>
+      :held.length?<p className="muted">Funds in your CAS are listed above. Add one here only if it isn’t in the statement.</p>
       :<Empty icon={<ChartLine size={26}/>} title="No funds yet" text="Add a mutual fund by name and the units you hold. PaiPai values it with AMFI’s daily NAV."
         action={<button className="btn primary" onClick={()=>setFund('new')}><Plus size={18}/>Add fund</button>}/>}
     </Section>
@@ -60,10 +110,27 @@ export function PortfolioPage({ctx}:{ctx:Ctx}){
         <span className="row-main"><strong>{a.name}</strong><small>{ASSET_LABELS[a.kind]} · as of {shortDate(a.asOf)}</small></span><b className="tabular">{money(a.value)}</b></button>)}</div>
       :<p className="muted">Fixed deposits, EPF, PPF, NPS, gold or property: add what each is worth today and update it now and then.</p>}
     </Section>
-    <p className="foot-note">NAVs come from AMFI each evening. Values are estimates, not advice.</p>
+    <p className="foot-note">NAVs come from AMFI each evening; share prices are the statement’s. Values are estimates, not advice.</p>
     {fund&&<FundSheet ctx={ctx} fund={fund==='new'?null:fund} close={()=>setFund(null)}/>}
     {asset&&<AssetSheet ctx={ctx} asset={asset==='new'?null:asset} close={()=>setAsset(null)}/>}
+    {cas.review&&<CasSheet ctx={ctx} review={cas.review} confirm={cas.confirm} close={cas.cancel}/>}
   </div>;
+}
+
+/** What an import will change, checked against the statement's own totals, before anything is saved. */
+function CasSheet({ctx,review,confirm,close}:{ctx:Ctx;review:CasReview;confirm:()=>void;close:()=>void}){
+  const s=review.statement,funds=review.holdings.filter(h=>h.isin.startsWith('INF')).length,empty=s.accounts.filter(a=>!a.read).length;
+  return <Sheet title="Import your CAS" onClose={close} footer={<div className="btn-row stretch"><button className="btn ghost" onClick={close}>Cancel</button>
+      <button className="btn primary" disabled={ctx.busy} onClick={confirm}>Import</button></div>}>
+    <p className="note">CDSL statement as of {shortDate(s.asOf)}: {review.holdings.length-funds} shares and bonds, {funds} funds and ETFs{empty?`, and ${empty} account${empty===1?'':'s'} with nothing left`:''}.</p>
+    {!s.warnings.length&&s.total.stated!==null?<p className="note ok"><CircleCheck size={16} aria-hidden="true"/> Adds up to the statement’s total of {money(s.total.stated)}.</p>
+      :<div className="note warn">{s.warnings.map(w=><p key={w}>{w}</p>)}{s.total.stated===null&&<p>PaiPai couldn’t find the statement’s total to check against.</p>}</div>}
+    {review.dropFunds.length>0&&<p className="note">Replaces {review.dropFunds.map(f=>f.name).join(', ')}, which you added by hand.</p>}
+    <div className="card list">{review.holdings.map((h,i)=><div className="payee" key={i}>
+      <span className="row-main"><strong>{h.isin.startsWith('INF')?h.name:shortName(h.name)}</strong><small>{h.account}{h.code?' · valued at the day’s NAV':''}</small></span>
+      <b className="tabular">{money(h.value)}</b></div>)}</div>
+    <p className="muted">Replaces what PaiPai has for these accounts. Other accounts, and the funds and assets you added yourself, stay as they are.</p>
+  </Sheet>;
 }
 
 function FundSheet({ctx,fund,close}:{ctx:Ctx;fund:Fund|null;close:()=>void}){

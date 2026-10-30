@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseNavAll, searchFunds } from '../src/lib/amfi';
 import { applyLocalChange, emptySnapshot, validateSnapshot } from '../src/lib/mobile-store';
-import { fundValue, parseUnits, portfolioTotals } from '../src/lib/portfolio';
+import { fundValue, importStatement, parseUnits, portfolioTotals, type Holding, type Portfolio } from '../src/lib/portfolio';
 import { mergeDoc } from '../src/lib/sync';
 
 // Real lines from AMFI's public NAVAll.txt (portal.amfiindia.com/spages/NAVAll.txt, 29 Oct 2026): 8 columns, CRLF line
@@ -23,6 +23,8 @@ describe('AMFI NAV file',()=>{
     const old='Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Net Asset Value;Date\r\n122639;INF879O01027;-;Parag Parikh Flexi Cap Fund - Direct Plan - Growth;88.8018;28-Oct-2026';
     expect(parseNavAll(old).get('122639')).toEqual({code:'122639',name:'Parag Parikh Flexi Cap Fund - Direct Plan - Growth',nav:888018,date:'2026-10-28'});
     expect(()=>parseNavAll('<html>Document moved</html>')).toThrow(/AMFI/);
+    const isins=new Map<string,string>();parseNavAll(NAV,isins);
+    expect([...isins]).toEqual([['INF879O01027','122639'],['INF846K01WO1','135762']]);
   });
   it('searches by every word typed, in any case',()=>{
     const prices=parseNavAll(NAV);
@@ -71,5 +73,45 @@ describe('portfolio in the ledger',()=>{
     const phone={funds:[{code:'1',name:'A',units:1000,invested:0},{code:'2',name:'B',units:2000,invested:0}],assets:[]};
     const web={funds:[{code:'2',name:'B',units:5000,invested:0}],assets:[{id:'x',name:'Gold',kind:'gold',value:100,asOf:'2026-10-01'}]};
     expect(mergeDoc('portfolio',phone,web,false)).toEqual({funds:[{code:'1',name:'A',units:1000,invested:0},{code:'2',name:'B',units:5000,invested:0}],assets:web.assets});
+  });
+});
+
+describe('holdings from a CAS',()=>{
+  const h=(key:string,isin:string,value:number,asOf='2026-09-30',extra:Partial<Holding>={}):Holding=>({key,account:key,isin,name:isin,quantity:10000,price:value/10*100,value,asOf,...extra});
+  const before:Portfolio={funds:[{code:'122639',name:'Parag Parikh Flexi Cap Fund',units:1000,invested:0},{code:'135762',name:'Axis Children’s Fund',units:2000,invested:0}],assets:[],
+    holdings:[h('ACME ••5678','INE000A01011',100000,'2026-08-31'),h('OMEGA ••4321','INE000B01019',5000,'2026-08-31'),h('ZED ••1111','INE000C01017',7000,'2026-08-31')],
+    statements:[{key:'ACME ••5678',asOf:'2026-08-31'},{key:'OMEGA ••4321',asOf:'2026-08-31'},{key:'ZED ••1111',asOf:'2026-08-31'}]};
+  const sept={asOf:'2026-09-30',keys:['ACME ••5678','OMEGA ••4321'],holdings:[h('ACME ••5678','INE000A01011',120000),h('ACME ••5678','INF879O01027',50000,'2026-09-30',{code:'122639'})],dropFunds:['122639']};
+
+  it('replaces the accounts a statement lists, clears an emptied one, keeps the rest, and drops funds it now covers',()=>{
+    const p=importStatement(before,sept);
+    expect(p.holdings!.map(x=>[x.key,x.isin,x.value])).toEqual([['ZED ••1111','INE000C01017',7000],['ACME ••5678','INE000A01011',120000],['ACME ••5678','INF879O01027',50000]]);
+    expect(p.statements).toEqual([{key:'ZED ••1111',asOf:'2026-08-31'},{key:'ACME ••5678',asOf:'2026-09-30'},{key:'OMEGA ••4321',asOf:'2026-09-30'}]);
+    expect(p.funds.map(f=>f.code)).toEqual(['135762']);
+  });
+  it('never lets an older statement overwrite a newer one',()=>{
+    const p=importStatement(before,sept),july={...sept,asOf:'2026-07-31',holdings:[h('ACME ••5678','INE000A01011',1,'2026-07-31')],dropFunds:['135762']};
+    expect(importStatement(p,july)).toEqual(p);
+  });
+  it('values matched funds at the day’s NAV and everything else at the statement’s price',()=>{
+    const p=importStatement(before,sept),nav={code:'122639',name:'Parag Parikh Flexi Cap Fund',nav:888018,date:'2026-10-28'};
+    const t=portfolioTotals(p,{'122639':nav});
+    expect(t.holdings.map(x=>[x.isin,x.current])).toEqual([['INE000C01017',7000],['INE000A01011',120000],['INF879O01027',88802]]); // 10 units × ₹88.8018
+    expect([t.sharesTotal,t.casFundsTotal,t.total]).toEqual([127000,88802,127000+88802+fundValue(2000,0)]);
+    expect(t.statementAsOf).toBe('2026-09-30');
+    // A NAV older than the statement doesn't replace its value.
+    expect(portfolioTotals(p,{'122639':{...nav,date:'2026-09-01'}}).casFundsTotal).toBe(50000);
+  });
+  it('syncs per account: the newer statement wins, also when it emptied the account',()=>{
+    const phone=importStatement(before,sept),web=before;
+    const merged=mergeDoc('portfolio',web,phone,false) as Portfolio;
+    expect(merged.holdings!.map(x=>x.key)).toEqual(['ACME ••5678','ACME ••5678','ZED ••1111']);
+    expect((mergeDoc('portfolio',phone,web,false) as Portfolio).holdings).toEqual(merged.holdings);
+    expect(mergeDoc('portfolio',{funds:[],assets:[]},{funds:[],assets:[]},true)).toEqual({funds:[],assets:[]});
+  });
+  it('imports through the ledger, checked by its schema',()=>{
+    const s=applyLocalChange({...emptySnapshot(),portfolio:before},{action:'portfolio-cas',...sept});
+    expect(s.portfolio!.holdings).toHaveLength(3);
+    expect(()=>applyLocalChange(s,{action:'portfolio-cas',...sept,holdings:[{...sept.holdings[0],isin:'not an isin'}]})).toThrow();
   });
 });
