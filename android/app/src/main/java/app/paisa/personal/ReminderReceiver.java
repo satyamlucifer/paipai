@@ -49,12 +49,13 @@ public final class ReminderReceiver extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context c,Intent intent){
-        if(FIRE.equals(intent.getAction()))post(c);
+        // Debug builds: `--ez force true` from adb shows the notification even on a quiet day, to check it on a real phone.
+        if(FIRE.equals(intent.getAction()))post(c,BuildConfig.DEBUG&&intent.getBooleanExtra("force",false));
         schedule(c); // tomorrow's, or again after a restart, an update or a clock change
     }
 
     /** "Nothing logged today", entries to check, and repeating payments due today or tomorrow. Quiet when there is nothing to say. */
-    private static void post(Context c){
+    private static void post(Context c,boolean force){
         SharedPreferences p=prefs(c);NotificationManager manager=c.getSystemService(NotificationManager.class);
         if(!p.getBoolean("enabled",false)||manager==null||!manager.areNotificationsEnabled())return;
         LocalDate today=LocalDate.now(INDIA);List<String> lines=new ArrayList<>();boolean nothingToday;
@@ -71,6 +72,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 else if(date.equals(today.plusDays(1).toString()))lines.add(what+" is due tomorrow");
             }
         }catch(Exception e){return;}
+        if(lines.isEmpty()&&force)lines.add("All caught up today.");
         if(lines.isEmpty())return;
         manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Evening reminder",NotificationManager.IMPORTANCE_DEFAULT));
         Intent open=new Intent(c,MainActivity.class).putExtra("open",nothingToday?"add":"home").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);

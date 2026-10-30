@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Debug builds only (never in the Play bundle): lets a USB-connected computer fire the evening reminder now,
-     `adb shell am broadcast -a app.paipai.REMINDER -n app.paipai/app.paisa.personal.ReminderReceiver`.
+     `adb shell am broadcast -a app.paipai.REMINDER -n app.paipai/app.paisa.personal.ReminderReceiver`,
+     plus the boolean extra force=true to see it even on a quiet day.
      DUMP is held by adb's shell and the system, not by apps, so other apps on the phone still can't trigger it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <application>
