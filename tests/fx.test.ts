@@ -1,6 +1,20 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { exchangeRates } from '../src/server/fx';
 import { cachedRate, rememberRate } from '../src/lib/fx-client';
+it('refreshes today across the server, provider and HTTP caches without shortening historical caching',async()=>{
+  vi.useFakeTimers();
+  try{
+    vi.setSystemTime(new Date('2026-10-30T10:00:00Z'));
+    let calls=0;const lifetimes:number[]=[];
+    const fx=exchangeRates(async(_input,init)=>{calls++;lifetimes.push((init as RequestInit&{next:{revalidate:number}}).next.revalidate);return Response.json({date:'2026-10-30',base:'USD',quote:'INR',rate:95+calls});});
+    const url=new URL('https://test/api/fx?from=USD&to=INR&date=2026-10-30');
+    const first=await fx(url,'2026-10-30');expect(first.headers.get('Cache-Control')).toBe('private, max-age=900');
+    expect((await first.json()).rate).toBe('96');await fx(url,'2026-10-30');expect(calls).toBe(1);
+    vi.advanceTimersByTime(900001);
+    expect((await (await fx(url,'2026-10-30')).json()).rate).toBe('97');expect(lifetimes).toEqual([900,900]);
+    expect((await fx(url,'2026-10-31')).headers.get('Cache-Control')).toBe('private, max-age=86400');
+  }finally{vi.useRealTimers();}
+});
 it('retains the effective earlier date and caches historical responses',async()=>{
   let calls=0;const fx=exchangeRates(async()=>{calls++;return Response.json({date:'2026-10-23',base:'USD',quote:'INR',rate:95.27});});
   const url=new URL('https://test/api/fx?from=USD&to=INR&date=2026-10-25');

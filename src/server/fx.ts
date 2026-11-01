@@ -3,9 +3,9 @@ import { quoteSchema, currencyCode, validDate, today, type RateQuote } from '../
 /** No transaction amounts, users, account names or identifiers are sent to providers. */
 export function exchangeRates(get:typeof fetch=fetch){
   const cache=new Map<string,{quote:RateQuote;at:number}>(),pending=new Map<string,Promise<RateQuote>>();
-  const load=async(from:string,to:string,date:string):Promise<RateQuote>=>{
+  const load=async(from:string,to:string,date:string,current:boolean):Promise<RateQuote>=>{
     const deadline=Date.now()+25000;
-    const request=async(url:string)=>{const remaining=deadline-Date.now();if(remaining<=0)throw new Error('Rate lookup timed out.');const res=await get(url,{signal:AbortSignal.timeout(Math.min(6000,remaining)),redirect:'error',next:{revalidate:86400}} as RequestInit);if(!res.ok)throw new Error('Rate unavailable.');return await res.json();};
+    const request=async(url:string)=>{const remaining=deadline-Date.now();if(remaining<=0)throw new Error('Rate lookup timed out.');const res=await get(url,{signal:AbortSignal.timeout(Math.min(6000,remaining)),redirect:'error',next:{revalidate:current?900:86400}} as RequestInit);if(!res.ok)throw new Error('Rate unavailable.');return await res.json();};
     try{
       const data=await request(`https://api.frankfurter.dev/v2/rate/${from.toLowerCase()}/${to.toLowerCase()}?date=${date}`);
       return quoteSchema.parse({from:data.base,to:data.quote,requestedDate:date,rateDate:data.date,rate:String(data.rate),source:'frankfurter'});
@@ -30,12 +30,12 @@ export function exchangeRates(get:typeof fetch=fetch){
     try{
       if(date===now&&cache.has(key)&&Date.now()-cache.get(key)!.at>15*60000)cache.delete(key);
       if(!cache.has(key)){
-        if(!pending.has(key))pending.set(key,load(from,to,date).finally(()=>pending.delete(key)));
+        if(!pending.has(key))pending.set(key,load(from,to,date,date===now).finally(()=>pending.delete(key)));
         const q=await pending.get(key)!;
         if(q.from!==from||q.to!==to)throw new Error('Unexpected currency pair.');
         if(cache.size>=1000)cache.delete(cache.keys().next().value!);cache.set(key,{quote:q,at:Date.now()});
       }
-      return Response.json(cache.get(key)!.quote,{headers:{'Cache-Control':'private, max-age=86400'}});
+      return Response.json(cache.get(key)!.quote,{headers:{'Cache-Control':`private, max-age=${date===now?900:86400}`}});
     }catch{return Response.json({error:'Historical rates are unavailable. Try again or enter your actual exchange rate.'},{status:503});}
   };
 }

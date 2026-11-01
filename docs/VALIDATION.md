@@ -3,7 +3,7 @@
 ## Verified locally
 
 - Lint, TypeScript, production Next build and Android UI build pass.
-- 210 unit/integration tests pass; three opt-in checks are skipped in the default suite (real Neon, private bank-SMS fixtures and private CAS fixtures).
+- 211 unit/integration tests pass; three opt-in checks are skipped in the default suite (real Neon, private bank-SMS fixtures and private CAS fixtures). Today's FX quote refreshes consistently through provider, server and browser caches; historical and saved transaction rates stay fixed.
 - All 30 production browser tests pass, including original/reporting currencies, editing and restoring foreign entries, offline rates, sync field retention, and phone/desktop onboarding.
 - The separate real-Neon smoke test passes against the configured development branch with a temporary synthetic account: sign-in handling, FX metadata sync, conflict handling, community contribution and account deletion. Google token verification is stubbed, so this does not verify actual Google consent or the Android account chooser.
 - Standard debug APK and signed release AAB build. The AAB is `app.paipai`, version 0.12.0/code 12, targeting API 36. Its merged manifest has internet, notification and boot permissions, with no SMS permissions. `jarsigner` verifies the upload-key signature.
