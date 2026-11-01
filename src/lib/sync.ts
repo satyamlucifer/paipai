@@ -1,8 +1,9 @@
+import { convertMinor, foreignShare } from './currency';
 import { z } from 'zod';
 import { textFingerprint, type CaptureState } from '../capture/sms';
 import { extendedTransactionSchema, snapshotSchema, type Snapshot } from './mobile-store';
 import { defaultCategories, type PersonalState } from './personal';
-import { mergeStatements, type Portfolio } from './portfolio';
+import { mergePortfolio, type Portfolio } from './portfolio';
 
 /** What travels between a device and the server: one transaction, or one whole settings document. */
 export type SyncRecord={kind:'tx'|'doc';id:string;data:unknown;updatedAt:number;deleted:boolean};
@@ -10,10 +11,10 @@ export type SyncRecord={kind:'tx'|'doc';id:string;data:unknown;updatedAt:number;
  *  the snapshot, so backups and exports never carry it. */
 export type SyncState={cursor:number;hashes:Record<string,string>};
 
-export const DOCS=['categories','personal','capture','candidates','analysis','imports','portfolio'] as const;
+export const DOCS=['categories','personal','capture','candidates','analysis','imports','portfolio','preferences'] as const;
 type Doc=typeof DOCS[number];
 type Local=Omit<SyncRecord,'updatedAt'|'deleted'>;
-const docSchemas:Record<Doc,z.ZodType>={imports:snapshotSchema.shape.imports.unwrap(),portfolio:snapshotSchema.shape.portfolio.unwrap(),categories:snapshotSchema.shape.categories,personal:snapshotSchema.shape.personal.unwrap(),
+const docSchemas:Record<Doc,z.ZodType>={preferences:snapshotSchema.shape.preferences.unwrap(),imports:snapshotSchema.shape.imports.unwrap(),portfolio:snapshotSchema.shape.portfolio.unwrap(),categories:snapshotSchema.shape.categories,personal:snapshotSchema.shape.personal.unwrap(),
   capture:snapshotSchema.shape.capture.unwrap(),candidates:snapshotSchema.shape.candidates,analysis:snapshotSchema.shape.analysis};
 const recordSchema=z.object({kind:z.enum(['tx','doc']),id:z.string().min(1).max(100),data:z.unknown(),updatedAt:z.number().int().min(0),deleted:z.boolean()});
 const keyOf=(r:{kind:string;id:string})=>`${r.kind}:${r.id}`;
@@ -82,7 +83,7 @@ export function mergeRecord(local:SyncRecord,remote:SyncRecord):SyncRecord{
   return local.updatedAt>remote.updatedAt?local:remote;
 }
 
-const MERGED=new Set(['categories','capture','candidates','personal','imports','portfolio']);
+const MERGED=new Set(['categories','capture','candidates','personal','imports','portfolio','preferences']);
 const unionBy=<T>(older:T[],newer:T[],key:(x:T)=>string)=>{const m=new Map(older.map(x=>[key(x),x]));for(const x of newer)m.set(key(x),x);return [...m.values()];};
 /** Combines two versions of a settings document. Items are joined by name or id, and where both sides have the same
  *  item the newer side's version wins. The plan and the SMS start date come from the newer side. */
@@ -90,10 +91,8 @@ export function mergeDoc(id:Doc,local:unknown,remote:unknown,localNewer:boolean)
   const [older,newer]=localNewer?[remote,local]:[local,remote];
   if(id==='categories')return unionBy(older as Snapshot['categories'],newer as Snapshot['categories'],c=>c.name.toLowerCase());
   if(id==='candidates')return unionBy(older as Snapshot['candidates'],newer as Snapshot['candidates'],c=>c.transaction.id);
-  if(id==='portfolio'){
-    const o=older as Portfolio,n=newer as Portfolio;
-    return {funds:unionBy(o.funds,n.funds,f=>f.code),assets:unionBy(o.assets,n.assets,a=>a.id),...(o.statements||n.statements?mergeStatements(o,n):{})};
-  }
+  if(id==='preferences'){const o=older as NonNullable<Snapshot['preferences']>,n=newer as NonNullable<Snapshot['preferences']>;return {...n,onboarding:n.onboarding||o.onboarding,rates:{...n.rates,...o.rates},recentCurrencies:[...new Set([...n.recentCurrencies,...o.recentCurrencies])].slice(0,12)};}
+  if(id==='portfolio')return mergePortfolio(older as Portfolio,newer as Portfolio);
   if(id==='imports')return {seen:[...new Set([...(older as {seen:string[]}).seen,...(newer as {seen:string[]}).seen])]};
   if(id==='capture'){const o=older as CaptureState,n=newer as CaptureState;return {since:n.since,seen:[...new Set([...o.seen,...n.seen])],accounts:{...o.accounts,...n.accounts}};}
   if(id==='personal'){
@@ -110,7 +109,7 @@ export function mergeDoc(id:Doc,local:unknown,remote:unknown,localNewer:boolean)
 export function validateRecord(input:unknown):SyncRecord{
   const r=recordSchema.parse(input);
   if(r.deleted)return {...r,data:null};
-  if(r.kind==='tx'){const t=extendedTransactionSchema.parse(r.data);if(t.id!==r.id)throw new Error('Record id does not match the transaction.');return {...r,data:t};}
+  if(r.kind==='tx'){const t=extendedTransactionSchema.parse(r.data);if(t.id!==r.id)throw new Error('Record id does not match the transaction.');if(t.fx&&(t.fx.quote.from!==t.fx.currency||t.fx.quote.to!=='INR'||t.fx.quote.requestedDate!==t.date||convertMinor(t.fx.minor,t.fx.currency,'INR',t.fx.quote.rate)!==t.amount||foreignShare(t.amount,t.fx.minor,t.splitCount)!==t.share))throw new Error('Invalid original currency or conversion.');return {...r,data:t};}
   if(!(DOCS as readonly string[]).includes(r.id))throw new Error(`Unknown document ${r.id}.`);
   return {...r,data:docSchemas[r.id as Doc].parse(r.data)};
 }

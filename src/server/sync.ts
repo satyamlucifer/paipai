@@ -5,7 +5,7 @@ import type { DB } from './db';
 import { records, syncState } from './db/schema';
 
 export class SyncError extends Error{constructor(message:string,readonly status:number){super(message);}}
-const bodySchema=z.object({cursor:z.number().int().min(0),changes:z.array(z.unknown()).max(500)});
+const bodySchema=z.object({protocol:z.literal(2).optional(),cursor:z.number().int().min(0),changes:z.array(z.unknown()).max(500)});
 const columns={kind:records.kind,id:records.id,data:records.data,updatedAt:records.updatedAt,deleted:records.deleted,seq:records.seq};
 const strip=(r:{kind:string;id:string;data:unknown;updatedAt:number;deleted:boolean}):SyncRecord=>({kind:r.kind as SyncRecord['kind'],id:r.id,data:r.data,updatedAt:r.updatedAt,deleted:r.deleted});
 const PER_MINUTE=30;
@@ -43,7 +43,14 @@ export async function pushPull(db:DB,userId:string,input:unknown,{pullLimit=500,
   }
   const changes=[...latest.values()];
   const written=await db.transaction(async tx=>{
-    const {state,window}=await turn(tx,userId,now),after=await beforeWrite?.(tx,userId,changes);
+    const {state,window}=await turn(tx,userId,now);
+  if(body.data.protocol!==2){
+    const carriesNewData=changes.some(c=>!c.deleted&&(c.kind==='doc'&&c.id==='preferences'||c.kind==='tx'&&!!(c.data as {fx?:unknown})?.fx));
+    const stored=await tx.select({id:records.id}).from(records).where(and(eq(records.userId,userId),eq(records.deleted,false),sql`((${records.kind} = 'doc' and ${records.id} = 'preferences') or (${records.kind} = 'tx' and ${records.data} ? 'fx'))`)).limit(1);
+    if(carriesNewData||stored.length)throw new SyncError('Update PaiPai or reload the web app to sync currency and setup data safely.',409);
+  }
+
+    const after=await beforeWrite?.(tx,userId,changes);
     let seq=state.seq;
     const rows=changes.length?await tx.insert(records).values(changes.map(c=>({userId,kind:c.kind,id:c.id,data:c.data,updatedAt:c.updatedAt,deleted:c.deleted,seq:++seq})))
       .onConflictDoUpdate({target:[records.userId,records.kind,records.id],

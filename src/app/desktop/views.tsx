@@ -1,11 +1,14 @@
 'use client';
+import { formatMinor } from '@/lib/currency';
+import { originalText } from '@/lib/reporting';
+import { useMoney } from '../ui/money';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowDownRight, ArrowUpRight, Download, MessageSquareText, Plus, Target } from 'lucide-react';
 import { budgetStatus, compareMonths, daysIn, monthPace, topPayees } from '@/lib/insights';
 import { istToday, summarize, type Category, type Transaction } from '@/lib/ledger';
 import { defaultPersonal, effectiveCategories, insights, spending } from '@/lib/personal';
 import type { Ctx } from '../tracker';
-import { Bar, CatIcon, inflow, kindLabel, money, monthName, neutralKind, shortDate } from '../ui/kit';
+import { Bar, CatIcon, inflow, kindLabel, monthName, neutralKind, shortDate } from '../ui/kit';
 import { BudgetSheet } from '../ui/screens';
 import { DuplicatesNotice } from '../ui/duplicates';
 import { NetWorthCard } from '../ui/portfolio';
@@ -34,8 +37,9 @@ const Card=({title,action,children,className=''}:{title:string;action?:ReactNode
   <section className={`card dcard ${className}`}><header><h2>{title}</h2>{action}</header>{children}</section>;
 
 export function Overview({ctx,show}:{ctx:Ctx;show:(f:TxFilter)=>void}){
+  const {money}=useMoney();
   const {data,month}=ctx,state=personalOf(ctx),today=istToday(),current=month===today.slice(0,7),prev=prevMonth(month);
-  const s=insights(data.transactions,month,state),p=insights(data.transactions,prev,state);
+  const s=insights(data.transactions,month,state,ctx.currency),p=insights(data.transactions,prev,state,ctx.currency);
   const budgets=summarize(data.transactions,effectiveCategories(data.categories,state,month),month).budgets;
   const planned=budgets.filter(c=>c.group!=='Savings').reduce((n,c)=>n+c.monthly_budget_paise,0),budget=state.plan.ceiling||planned;
   const pace=monthPace(s.rows,budget,month,today),cmp=compareMonths(data.transactions,month,today);
@@ -91,6 +95,7 @@ function Welcome({ctx}:{ctx:Ctx}){
 }
 
 function TxTable({rows,ctx,compact,sort,onSort}:{rows:Transaction[];ctx:Ctx;compact?:boolean;sort?:{key:'date'|'amount';dir:1|-1};onSort?:(k:'date'|'amount')=>void}){
+  const {money}=useMoney();
   const head=(k:'date'|'amount',label:string)=>onSort?<button className="th-sort" onClick={()=>onSort(k)} aria-sort={sort?.key===k?(sort.dir>0?'ascending':'descending'):undefined}>{label}{sort?.key===k?(sort.dir>0?' ↑':' ↓'):''}</button>:label;
   if(!rows.length)return <p className="muted pad">No transactions match.</p>;
   return <table className="dtable"><thead><tr><th>{head('date','Date')}</th><th>Payee</th><th>Category</th>{!compact&&<th>Account</th>}{!compact&&<th>Tags</th>}<th className="num">{head('amount','Amount')}</th></tr></thead>
@@ -101,11 +106,12 @@ function TxTable({rows,ctx,compact,sort,onSort}:{rows:Transaction[];ctx:Ctx;comp
         <td><span className="cat-cell"><CatIcon category={t.category} kind={t.kind} size={28}/>{t.category||kindLabel[t.kind]}</span></td>
         {!compact&&<td className="muted">{t.account}</td>}
         {!compact&&<td>{(t.tags||[]).slice(0,3).map(tag=><span className="tag" key={tag}>#{tag}</span>)}</td>}
-        <td className={`num ${sign==='+'?'in':''}`}>{sign}{money(t.amount)}{t.splitCount>1&&<small>your share {money(t.share)}</small>}</td></tr>;})}</tbody></table>;
+        <td className={`num ${sign==='+'?'in':''}`}>{sign}{money(t.amount)}{t.fx&&<small>{formatMinor(t.fx.minor,t.fx.currency)} {t.fx.currency}</small>}{t.splitCount>1&&<small>your share {money(t.share)}</small>}</td></tr>;})}</tbody></table>;
 }
 
 /** All entries for the month in the top bar, or every month while the top bar's search has text. */
 export function Transactions({ctx,query,setQuery,filter}:{ctx:Ctx;query:string;setQuery:(q:string)=>void;filter:TxFilter}){
+  const {money}=useMoney();
   const {data,month}=ctx,[kind,setKind]=useState('all'),[category,setCategory]=useState(filter.category||'all'),[account,setAccount]=useState('all'),[tag,setTag]=useState('all');
   const [sort,setSort]=useState<{key:'date'|'amount';dir:1|-1}>({key:'date',dir:-1});
   const q=query.trim().toLowerCase();
@@ -113,7 +119,7 @@ export function Transactions({ctx,query,setQuery,filter}:{ctx:Ctx;query:string;s
   const base=useMemo(()=>data.transactions.filter(t=>!t.deleted&&(q?true:t.date.startsWith(month))),[data.transactions,month,q]);
   const options=(pick:(t:Transaction)=>string[])=>[...new Set(base.flatMap(pick))].filter(Boolean).sort();
   const rows=base.filter(t=>(kind==='all'||t.kind===kind)&&(category==='all'||t.category===category)&&(account==='all'||t.account===account)&&(tag==='all'||(t.tags||[]).includes(tag))
-    &&(!q||[t.description,t.item,t.note,t.category,t.account,t.payeeId,...(t.tags||[])].some(v=>v?.toLowerCase().includes(q))))
+    &&(!q||[t.description,t.item,t.note,t.category,t.account,t.payeeId,originalText(t),...(t.tags||[])].some(v=>v?.toLowerCase().includes(q))))
     .sort((a,b)=>sort.key==='amount'?(a.amount-b.amount)*sort.dir:a.date.localeCompare(b.date)*sort.dir||a.id.localeCompare(b.id));
   const spent=rows.reduce((n,t)=>n+spending(t),0),received=rows.filter(t=>inflow(t.kind)).reduce((n,t)=>n+t.amount,0);
   const select=(label:string,value:string,set:(v:string)=>void,values:string[],name:(v:string)=>string=v=>v)=>
@@ -136,9 +142,10 @@ export function Transactions({ctx,query,setQuery,filter}:{ctx:Ctx;query:string;s
 
 const GROUPS=['Fixed living','Everyday','Family','Commitments','Savings'];
 export function Budgets({ctx}:{ctx:Ctx}){
+  const {money}=useMoney();
   const {data,month}=ctx,state=personalOf(ctx),today=istToday(),[editing,setEditing]=useState<Category|null>(null),[showAll,setShowAll]=useState(false);
   const budgets=summarize(data.transactions,effectiveCategories(data.categories,state,month),month).budgets;
-  const s=insights(data.transactions,month,state),planned=budgets.filter(c=>c.group!=='Savings').reduce((n,c)=>n+c.monthly_budget_paise,0),ceiling=state.plan.ceiling||planned;
+  const s=insights(data.transactions,month,state,ctx.currency),planned=budgets.filter(c=>c.group!=='Savings').reduce((n,c)=>n+c.monthly_budget_paise,0),ceiling=state.plan.ceiling||planned;
   return <div className="dstack">
     <section className="card dcard budget-head"><div><span className="stat-label">Spent in {monthName(month)}</span><b className="stat-value">{money(s.spent)}</b>
       <small className="stat-sub">{ceiling?`of ${money(ceiling)} ${state.plan.ceiling?'plan ceiling':'in category budgets'}`:'No budgets yet: click a category to set one'}</small></div>
@@ -158,9 +165,10 @@ export function Budgets({ctx}:{ctx:Ctx}){
 }
 
 export function Insights({ctx}:{ctx:Ctx}){
+  const {money}=useMoney();
   const {data,month}=ctx,state=personalOf(ctx),prev=prevMonth(month);
-  const s=insights(data.transactions,month,state),p=insights(data.transactions,prev,state),pace=monthPace(s.rows,0,month);
-  const months=Array.from({length:6},(_,i)=>prevMonth(month,5-i)).map(m=>({label:monthName(m,'short').split(' ')[0],value:insights(data.transactions,m,state).spent}));
+  const s=insights(data.transactions,month,state,ctx.currency),p=insights(data.transactions,prev,state,ctx.currency),pace=monthPace(s.rows,0,month);
+  const months=Array.from({length:6},(_,i)=>prevMonth(month,5-i)).map(m=>({label:monthName(m,'short').split(' ')[0],value:insights(data.transactions,m,state,ctx.currency).spent}));
   const names=[...new Set([...Object.keys(s.categories),...Object.keys(p.categories)])].filter(n=>(s.categories[n]||0)>0||(p.categories[n]||0)>0)
     .sort((a,b)=>(s.categories[b]||0)-(s.categories[a]||0)).slice(0,10);
   const payees=topPayees(s.rows,8);

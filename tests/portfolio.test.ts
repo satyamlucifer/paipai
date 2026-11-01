@@ -60,10 +60,10 @@ describe('portfolio in the ledger',()=>{
     let s=applyLocalChange(emptySnapshot(),fund);
     s=applyLocalChange(s,{...fund,units:'200'});
     s=applyLocalChange(s,{action:'portfolio-asset',id:'a1',name:'SBI FD',kind:'fd',value:'2,00,000',asOf:'2026-10-29'});
-    expect(s.portfolio).toEqual({funds:[{code:'122639',name:fund.name,units:200000,invested:1000000}],assets:[{id:'a1',name:'SBI FD',kind:'fd',value:20000000,asOf:'2026-10-29'}]});
+    expect(s.portfolio).toMatchObject({funds:[{code:'122639',name:fund.name,units:200000,invested:1000000}],assets:[{id:'a1',name:'SBI FD',kind:'fd',value:20000000,asOf:'2026-10-29'}]});
     expect(validateSnapshot(structuredClone(s)).portfolio).toEqual(s.portfolio);
     s=applyLocalChange(applyLocalChange(s,{action:'portfolio-fund-remove',code:'122639'}),{action:'portfolio-asset-remove',id:'a1'});
-    expect(s.portfolio).toEqual({funds:[],assets:[]});
+    expect(s.portfolio).toMatchObject({funds:[],assets:[]});
   });
   it('rejects holdings it cannot value or store',()=>{
     for(const bad of [{...fund,code:'abc'},{...fund,units:'1.2345'},{...fund,invested:'-5'}])expect(()=>applyLocalChange(emptySnapshot(),bad)).toThrow();

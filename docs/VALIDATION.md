@@ -1,3 +1,25 @@
+# PaiPai 0.12.0 release checkpoint — 1 November 2026
+
+## Verified locally
+
+- Lint, TypeScript, production Next build and Android UI build pass.
+- 210 unit/integration tests pass; three opt-in checks are skipped in the default suite (real Neon, private bank-SMS fixtures and private CAS fixtures).
+- All 30 production browser tests pass, including original/reporting currencies, editing and restoring foreign entries, offline rates, sync field retention, and phone/desktop onboarding.
+- The separate real-Neon smoke test passes against the configured development branch with a temporary synthetic account: sign-in handling, FX metadata sync, conflict handling, community contribution and account deletion. Google token verification is stubbed, so this does not verify actual Google consent or the Android account chooser.
+- Standard debug APK and signed release AAB build. The AAB is `app.paipai`, version 0.12.0/code 12, targeting API 36. Its merged manifest has internet, notification and boot permissions, with no SMS permissions. `jarsigner` verifies the upload-key signature.
+- AAB SHA-256: `3e1896827b6d3c3280e8bfa50c717693b3c4fbf5193115a9f5bc65a1fd6582cf`.
+
+## Still required before public Play release
+
+- Verify the exact pushed commit is deployed to the production backend, including `/api/fx`. A local build does not establish live behavior.
+- Register Play's app-signing certificate for Android Google sign-in after the first AAB upload; complete developer verification, the listing and policy declarations in Play Console. `store/listing.md` is a draft, not an approved submission.
+- Install from a Play testing track and verify real Google login, offline entries, two-device sync, notification/splash/orientation behavior, recovery-folder permissions and update retention on physical devices. No phone was connected during this checkpoint; no user data was cleared.
+- Check backup/reinstall recovery using synthetic data. Local app storage alone cannot survive uninstall or Clear data; users need their chosen external recovery copy or account sync.
+- Complete any closed-testing requirement shown for the developer account, gather feedback and apply for production access. No Play upload or submission has been performed here.
+- Live bank/account-aggregator consent and ingestion are not implemented. Foreign bank SMS and foreign portfolio valuation remain outside this release; portfolio/import data is explicitly INR. Missing historical rates are flagged instead of silently replacing them with today's rates.
+
+The following sections are historical checkpoints, retained for context.
+
 # PaiPai development checkpoint — 29 October 2026
 
 This checkout continues the desktop/landing-page handoff. No public deployment or Play submission was performed.

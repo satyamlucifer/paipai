@@ -1,3 +1,5 @@
+import { convertMinor, foreignShare, fxSchema, parseMinor, invertRate, minorText } from './currency';
+import { preferencesSchema, type Preferences } from './preferences';
 import { personalSchema, defaultCategories, defaultPersonal, personalActions, updatePersonal, type PersonalState } from './personal';
 import { z } from 'zod';
 import { parseMoney, peopleOf, postingsFor, type Category, type Transaction } from './ledger';
@@ -8,7 +10,7 @@ import { makeTransaction } from './validation';
 import { defaultCapture, fingerprint, type CaptureState } from '../capture/sms';
 
 export interface HistoryMonth {rows:number;first_date:string;last_date:string;recorded_paise:number;consumption_paise:number;groups:Record<string,number>;categories:Record<string,number>}
-export interface Snapshot {version?:1|2;personal?:PersonalState;imports?:{seen:string[]};portfolio?:Portfolio;capture?:CaptureState;transactions:Transaction[];categories:Category[];candidates:{transaction:Transaction;possibleMatch:string;reason:string}[];analysis:{months:Record<string,HistoryMonth>}}
+export interface Snapshot {version?:1|2;personal?:PersonalState;preferences?:Preferences;imports?:{seen:string[]};portfolio?:Portfolio;capture?:CaptureState;transactions:Transaction[];categories:Category[];candidates:{transaction:Transaction;possibleMatch:string;reason:string}[];analysis:{months:Record<string,HistoryMonth>}}
 
 const amountSchema=z.number().int().min(0).max(100_000_000_000);
 const dateSchema=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
@@ -23,8 +25,8 @@ const transactionSchema=z.object({
   destination:z.string(),person:z.string().nullable(),note:z.string(),source:z.string(),confidence:z.string(),
   lateNight:z.boolean(),fee:amountSchema,paidVia:z.string(),deleted:z.boolean().optional(),reviewReasons:z.array(z.string()),
 });
-export const extendedTransactionSchema=transactionSchema.extend({bankReference:z.string().max(120).optional(),keepSeparate:z.array(z.string().min(1).max(100)).max(50).optional(),updatedAt:z.number().int().min(0).optional(),item:z.string().max(120).optional(),location:z.string().max(80).optional(),tags:z.array(z.string().max(60)).max(12).optional(),scope:z.enum(['personal','business']).optional(),incomeStream:z.string().max(100).optional(),essential:z.boolean().optional(),captureId:z.string().regex(fingerprint).optional(),splitWith:z.array(z.string().min(1).max(40)).max(19).optional(),payeeId:z.string().min(1).max(200).optional()});
-export const snapshotSchema=z.object({version:z.union([z.literal(1),z.literal(2)]).optional(),personal:personalSchema.optional(),imports:z.object({seen:z.array(z.string().regex(fingerprint)).max(100000)}).optional(),portfolio:portfolioSchema.optional(),
+export const extendedTransactionSchema=transactionSchema.extend({fx:fxSchema.optional(),bankReference:z.string().max(120).optional(),keepSeparate:z.array(z.string().min(1).max(100)).max(50).optional(),updatedAt:z.number().int().min(0).optional(),item:z.string().max(120).optional(),location:z.string().max(80).optional(),tags:z.array(z.string().max(60)).max(12).optional(),scope:z.enum(['personal','business']).optional(),incomeStream:z.string().max(100).optional(),essential:z.boolean().optional(),captureId:z.string().regex(fingerprint).optional(),splitWith:z.array(z.string().min(1).max(40)).max(19).optional(),payeeId:z.string().min(1).max(200).optional()});
+export const snapshotSchema=z.object({version:z.union([z.literal(1),z.literal(2)]).optional(),personal:personalSchema.optional(),preferences:preferencesSchema.optional(),imports:z.object({seen:z.array(z.string().regex(fingerprint)).max(100000)}).optional(),portfolio:portfolioSchema.optional(),
   capture:z.object({since:dateSchema,seen:z.array(z.string().regex(fingerprint)).max(100000),accounts:z.record(z.string().regex(/^XX\d{3,4}$/),z.string().min(1).max(100))}).optional(),transactions:z.array(extendedTransactionSchema),
   categories:z.array(z.object({name:z.string().min(1),group:z.string().min(1),kind:z.enum(['expense','savings','income']),monthly_budget_paise:amountSchema,legacy_names:z.array(z.string())})),
   candidates:z.array(z.object({transaction:extendedTransactionSchema,possibleMatch:z.string(),reason:z.string()})),
@@ -37,6 +39,11 @@ export function validateSnapshot(value:unknown):Snapshot {
   const known=peopleOf(result.transactions);
   for(const t of [...result.transactions,...result.candidates.map(c=>c.transaction)])
     if(t.splitCount>1&&!t.splitWith)t.splitWith=Array.from({length:t.splitCount-1},(_,i)=>known[i]||`Person ${i+2}`);
+  const pref=result.preferences;
+  if(pref){
+    if(pref.baseCurrency!=='INR'&&(!pref.budgetQuote||pref.budgetQuote.from!=='INR'||pref.budgetQuote.to!==pref.baseCurrency))throw new Error('Missing reporting currency conversion.');
+    for(const [key,q] of Object.entries(pref.rates))if(key!==`${q.from}:${q.to}:${q.requestedDate}`)throw new Error('Invalid saved exchange-rate key.');
+  }
   const ids=new Set<string>();
   const categories=new Map<string,Category>();
   for(const category of result.categories){
@@ -60,6 +67,8 @@ export function validateSnapshot(value:unknown):Snapshot {
       const kind=t.kind==='refund'?'expense':t.kind;
       if(!categorized||!category||category.group!==t.group||category.kind!==kind)throw new Error('Inconsistent transaction category in saved data.');
     }else if(t.group!==null||t.kind==='savings')throw new Error('Missing transaction category in saved data.');
+    if(t.fx&&(t.fx.currency!==t.fx.quote.from||t.fx.quote.to!=='INR'||t.fx.quote.requestedDate!==t.date||convertMinor(t.fx.minor,t.fx.currency,'INR',t.fx.quote.rate)!==t.amount))throw new Error('Invalid currency conversion in saved data.');
+    if(t.fx&&t.share!==foreignShare(t.amount,t.fx.minor,t.splitCount))throw new Error('Invalid currency split in saved data.');
     postingsFor(t);
   }
   return result;
@@ -75,7 +84,20 @@ export function parseBackup(text:string):Snapshot {
 export function applyLocalChange(current:Snapshot,input:unknown,now=Date.now()):Snapshot {
   const data:Snapshot=structuredClone(current);
   const action=z.object({action:z.string()}).parse(input).action;
-  if(personalActions.includes(action)){Object.assign(data,updatePersonal(data.personal||defaultPersonal(),data.categories,input));}
+  if(action==='preferences'){
+    const r=z.object({preferences:preferencesSchema}).parse(input);data.preferences={...r.preferences,rates:{...data.preferences?.rates,...r.preferences.rates}};
+    if(r.preferences.baseCurrency!=='INR'&&(!r.preferences.budgetQuote||r.preferences.budgetQuote.from!=='INR'||r.preferences.budgetQuote.to!==r.preferences.baseCurrency))throw new Error('A reporting currency needs its saved budget conversion.');
+  }else if(action==='onboarding'){
+    const r=z.object({preferences:preferencesSchema,income:z.string().default(''),ceiling:z.string().default(''),habits:z.array(z.enum(['gym','steps','healthy-food'])).max(3).default([])}).parse(input);
+    const p=r.preferences,code=p.baseCurrency,convert=(text:string)=>code==='INR'?parseMinor(text||'0','INR'):convertMinor(parseMinor(text||'0',code),code,'INR',invertRate(p.budgetQuote!.rate));
+    if(code!=='INR'&&(!p.budgetQuote||p.budgetQuote.from!=='INR'||p.budgetQuote.to!==code))throw new Error('A reporting currency needs its saved budget conversion.');
+    const personal=data.personal||defaultPersonal();if(r.income.trim())personal.plan.income=convert(r.income);if(r.ceiling.trim())personal.plan.ceiling=convert(r.ceiling);personal.plan.goal=Math.min(personal.plan.goal,personal.plan.ceiling);
+    const habits={gym:{name:'Gym',target:1,unit:'visit'},steps:{name:'Steps',target:8000,unit:'steps'},'healthy-food':{name:'Healthy meals',target:2,unit:'meals'}};
+    for(const id of r.habits)if(!personal.habits.some(h=>h.id===`setup-${id}`))personal.habits.push({id:`setup-${id}`,...habits[id]});
+    data.personal=personalSchema.parse(personal);data.preferences={...p,onboarding:{version:1,completedAt:now}};
+  }else if(personalActions.includes(action)){
+    let payload=input;const p=data.preferences;if(action==='monthly-budget'&&p&&p.baseCurrency!=='INR'){const r=z.object({amount:z.string()}).passthrough().parse(input);if(!p.budgetQuote)throw new Error('Set up a currency first.');payload={...r,amount:minorText(convertMinor(parseMinor(r.amount,p.baseCurrency),p.baseCurrency,'INR',invertRate(p.budgetQuote.rate)),'INR')};}
+    Object.assign(data,updatePersonal(data.personal||defaultPersonal(),data.categories,payload));}
   else if(action==='save') {
     const {id}=z.object({id:z.string().min(1)}).parse(input);
     if(data.candidates.some(c=>c.transaction.id===id))throw new Error('Resolve the held transaction before using its identifier.');
@@ -126,7 +148,7 @@ export function applyLocalChange(current:Snapshot,input:unknown,now=Date.now()):
     const r=z.object({keep:z.string(),drop:z.string()}).parse(input);
     const keep=data.transactions.find(t=>t.id===r.keep&&!t.deleted),drop=data.transactions.find(t=>t.id===r.drop&&!t.deleted);
     if(!keep||!drop||keep===drop||!possibleDuplicates([keep,drop]).length)throw new Error('These entries are not the same payment. Nothing was changed.');
-    keep.bankReference||=drop.bankReference;keep.payeeId||=drop.payeeId;keep.captureId||=drop.captureId;
+    keep.fx||=drop.fx;keep.bankReference||=drop.bankReference;keep.payeeId||=drop.payeeId;keep.captureId||=drop.captureId;
     keep.tags=[...new Set([...(keep.tags||[]),...(drop.tags||[])])];keep.updatedAt=now;drop.deleted=true;drop.updatedAt=now;
   }else if(action==='keep-separate') {
     const ids=z.object({ids:z.tuple([z.string(),z.string()])}).parse(input).ids,[a,b]=ids.map(id=>data.transactions.find(t=>t.id===id));
@@ -137,15 +159,15 @@ export function applyLocalChange(current:Snapshot,input:unknown,now=Date.now()):
     const p=data.portfolio??{funds:[],assets:[]};
     if(action==='portfolio-fund'){
       const r=z.object({code:z.string().regex(/^\d{1,8}$/),name:z.string().trim().min(1).max(200),units:z.string(),invested:z.string().default('')}).parse(input);
-      p.funds=[...p.funds.filter(f=>f.code!==r.code),{code:r.code,name:r.name,units:parseUnits(r.units),invested:r.invested.trim()?parseMoney(r.invested):0}];
-    }else if(action==='portfolio-fund-remove')p.funds=p.funds.filter(f=>f.code!==z.object({code:z.string()}).parse(input).code);
+      p.funds=[...p.funds.filter(f=>f.code!==r.code),{code:r.code,name:r.name,units:parseUnits(r.units),invested:r.invested.trim()?parseMoney(r.invested):0,updatedAt:now}];
+    }else if(action==='portfolio-fund-remove'){const code=z.object({code:z.string()}).parse(input).code;p.funds=p.funds.filter(f=>f.code!==code);p.removed??={funds:{},assets:{}};p.removed.funds[code]=now;}
     else if(action==='portfolio-asset'){
       const r=z.object({id:z.string().min(1).max(60),name:z.string().trim().min(1).max(80),kind:z.enum(ASSET_KINDS),value:z.string(),asOf:dateSchema}).parse(input);
-      p.assets=[...p.assets.filter(a=>a.id!==r.id),{id:r.id,name:r.name,kind:r.kind,value:parseMoney(r.value),asOf:r.asOf}];
-    }else if(action==='portfolio-asset-remove')p.assets=p.assets.filter(a=>a.id!==z.object({id:z.string()}).parse(input).id);
+      p.assets=[...p.assets.filter(a=>a.id!==r.id),{id:r.id,name:r.name,kind:r.kind,value:parseMoney(r.value),asOf:r.asOf,updatedAt:now}];
+    }else if(action==='portfolio-asset-remove'){const id=z.object({id:z.string()}).parse(input).id;p.assets=p.assets.filter(a=>a.id!==id);p.removed??={funds:{},assets:{}};p.removed.assets[id]=now;}
     else if(action==='portfolio-cas'){
       const r=z.object({asOf:dateSchema,keys:z.array(z.string().min(1).max(120)).min(1).max(100),holdings:z.array(holdingSchema).max(2000),dropFunds:z.array(z.string().regex(/^\d{1,8}$/)).max(200)}).parse(input);
-      data.portfolio=portfolioSchema.parse(importStatement(p,r));
+      const imported=importStatement(p,r);if(imported!==p&&r.dropFunds.length){imported.removed??={funds:{},assets:{}};for(const code of r.dropFunds)imported.removed.funds[code]=now;}data.portfolio=portfolioSchema.parse(imported);
     }else throw new Error('Unknown portfolio change.');
     if(action!=='portfolio-cas')data.portfolio=portfolioSchema.parse(p);
   }else if(action.startsWith('capture-')) {
@@ -172,6 +194,7 @@ export function applyLocalChange(current:Snapshot,input:unknown,now=Date.now()):
     }else throw new Error('Unknown action.');
     cap.seen=[...seen];data.capture=cap;
   }else throw new Error('Unknown action.');
+  if(data.transactions.some(t=>t.fx)){const p=data.preferences||{baseCurrency:'INR',recentCurrencies:[],rates:{}};data.preferences={...p,recentCurrencies:[...new Set([...data.transactions.filter(t=>t.fx).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).map(t=>t.fx!.currency),...p.recentCurrencies])].slice(0,12)};}
   data.transactions.sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
   return data;
 }

@@ -34,9 +34,10 @@ describe.skipIf(!run)('Neon smoke test',()=>{
     const signIn=await app.auth(req('/api/auth/sign-in/social',{provider:'google',idToken:{token:idToken}}));
     expect(signIn.status).toBe(200);
     const auth={authorization:`Bearer ${signIn.headers.get('set-auth-token')}`};
-    const sync=async(body:unknown)=>{const r=await app.sync(req('/api/sync',body,auth));expect(r.status).toBe(200);return r.json();};
-    const first=await sync({cursor:0,changes:[{kind:'tx',id:'a',data:tx('a',2000,{payeeId:'shop42@okicici',category:'Tea & snacks',tags:['tea']}),updatedAt:2,deleted:false},
+    const sync=async(body:Record<string,unknown>)=>{const r=await app.sync(req('/api/sync',{...body,protocol:2},auth));expect(r.status).toBe(200);return r.json();};
+    const first=await sync({cursor:0,changes:[{kind:'tx',id:'a',data:tx('a',2000,{fx:{currency:'USD',minor:20,quote:{from:'USD',to:'INR',rate:'100',requestedDate:'2026-10-28',rateDate:'2026-10-28',source:'manual'}},payeeId:'shop42@okicici',category:'Tea & snacks',tags:['tea']}),updatedAt:2,deleted:false},
       {kind:'tx',id:'b',data:tx('b',5000),updatedAt:2,deleted:false}]});
+    expect(first.changes.find((c:{id:string})=>c.id==='a').data.fx).toMatchObject({currency:'USD',minor:20,quote:{rate:'100'}});
     expect(first.changes.map((c:{id:string})=>c.id).sort()).toEqual(['a','b']);
     const stale=await sync({cursor:first.cursor,changes:[{kind:'tx',id:'b',data:tx('b',1),updatedAt:1,deleted:false}]});
     expect(stale.rejected.map((c:{data:{amount:number}})=>c.data.amount)).toEqual([5000]);

@@ -1,5 +1,6 @@
+import { formatMinor, minorScale } from './currency';
 import { z } from 'zod';
-import { currency, istToday, parseMoney, type Category, type Transaction } from './ledger';
+import { istToday, parseMoney, type Category, type Transaction } from './ledger';
 import { confidentTop, rankCategories } from './categorize';
 import defaults from './default-categories.json';
 
@@ -28,7 +29,7 @@ export function effectiveCategories(categories:Category[],state:PersonalState,mo
   const fromPlan=(c:Category)=>/^rd$/i.test(c.name)?state.plan.rd:/^sip$/i.test(c.name)?state.plan.sip:/^emergency fund$/i.test(c.name)?Math.max(0,state.plan.income-state.plan.ceiling-state.plan.rd-state.plan.sip):undefined;
   return categories.map(c=>({...c,monthly_budget_paise:state.monthBudgets[month]?.[c.name]??(planned?fromPlan(c):undefined)??c.monthly_budget_paise}));
 }
-export const personalActions=['plan','monthly-budget','category','habit','habit-log','task','task-delete','not-recurring'];
+export const personalActions=['plan','monthly-budget','category','habit','habit-log','task','task-delete','not-recurring','recurring-reset'];
 export function updatePersonal(current:PersonalState,categories:Category[],input:unknown){
   const state=structuredClone(current),cats=structuredClone(categories);
   const raw=z.object({action:z.string()}).passthrough().parse(input);
@@ -53,13 +54,14 @@ export function updatePersonal(current:PersonalState,categories:Category[],input
     const task=personalSchema.shape.tasks.element.parse(raw.task);
     const i=state.tasks.findIndex(t=>t.id===task.id);if(i<0)state.tasks.push(task);else state.tasks[i]=task;
   }else if(raw.action==='task-delete')state.tasks=state.tasks.filter(t=>t.id!==z.string().parse(raw.id));
+  else if(raw.action==='recurring-reset')state.notRecurring=[];
   else if(raw.action==='not-recurring')state.notRecurring=[...new Set([...(state.notRecurring||[]),z.object({key:z.string().min(1).max(300)}).parse(raw).key])];
   else throw new Error('Unknown action.');
   return {personal:personalSchema.parse(state),categories:cats};
 }
 
 export function spending(t:Transaction){return ['expense','refund'].includes(t.kind)?t.share*(t.kind==='refund'?-1:1):0;}
-export function insights(transactions:Transaction[],month:string,state=defaultPersonal()){
+export function insights(transactions:Transaction[],month:string,state=defaultPersonal(),code='INR'){
   const rows=transactions.filter(t=>!t.deleted&&t.date.startsWith(month)&&(t.scope||'personal')==='personal');
   const spent=rows.reduce((s,t)=>s+spending(t),0); // Includes loan commitments, unlike the consumption chart.
   const income=rows.filter(t=>t.kind==='income').reduce((s,t)=>s+t.amount,0);
@@ -67,7 +69,7 @@ export function insights(transactions:Transaction[],month:string,state=defaultPe
   const sumSavings=(pattern:RegExp)=>savings.filter(t=>pattern.test(t.category||'')).reduce((s,t)=>s+t.amount,0);
   const locations:Record<string,number>={},categories:Record<string,number>={};
   for(const t of rows){const n=spending(t);if(n){locations[t.location||'Unlabelled']=(locations[t.location||'Unlabelled']||0)+n;categories[t.category||'Unclassified']=(categories[t.category||'Unclassified']||0)+n;}}
-  const small=rows.filter(t=>t.kind==='expense'&&t.share<=10000);
+  const small=rows.filter(t=>t.kind==='expense'&&t.share<=100*minorScale(code));
   const previousDate=new Date(month+'-01T12:00:00Z');previousDate.setUTCMonth(previousDate.getUTCMonth()-1);
   const previous=previousDate.toISOString().slice(0,7),today=istToday(),cutoff=month===today.slice(0,7)?Number(today.slice(8)):31;
   const comparable=(m:string)=>transactions.filter(t=>!t.deleted&&(t.scope||'personal')==='personal'&&t.date.startsWith(m)&&Number(t.date.slice(8))<=cutoff);
@@ -75,7 +77,7 @@ export function insights(transactions:Transaction[],month:string,state=defaultPe
   return {rows,spent,income,rd:sumSavings(/^RD$/i),sip:sumSavings(/SIP|Mutual|Investment/i),emergency:sumSavings(/Emergency/i),saved:savings.reduce((s,t)=>s+t.amount,0),locations,categories,
     smallCount:small.length,smallTotal:small.reduce((s,t)=>s+t.share,0),daysLogged:new Set(rows.map(t=>t.date)).size,
     remaining:state.plan.ceiling-spent,plannedEmergency:Math.max(0,state.plan.income-state.plan.ceiling-state.plan.rd-state.plan.sip),
-    comparison:prior.length&&now.length?`${currency(nowSpend-priorSpend)} change vs ${previous}, days 1–${cutoff}. Recorded entries only; coverage may differ.`:'Log more months for a comparable-period trend.',
+    comparison:prior.length&&now.length?`${formatMinor(nowSpend-priorSpend,code)} change vs ${previous}, days 1–${cutoff}. Recorded entries only; coverage may differ.`:'Log more months for a comparable-period trend.',
   };
 }
 export function suggestCategory(description:string,transactions:Transaction[],categories:Category[],kind:string):string|undefined{

@@ -1,13 +1,17 @@
 'use client';
+import { currencySymbol, minorText, parseMinor } from '@/lib/currency';
+import { useMoney } from './money';
 import { useState, type ReactNode } from 'react';
 import { Briefcase, Check, Landmark, ChevronLeft, Download, FileUp, Footprints, FolderLock, Lock, MessageSquareText, Plus, Repeat, RotateCcw, ShieldCheck, Tag, Target, Trash2, Upload, Users, X, ChevronRight } from 'lucide-react';
-import { istToday, parseMoney, peopleOf, summarize } from '@/lib/ledger';
+import { istToday, peopleOf, summarize } from '@/lib/ledger';
 import { defaultPersonal, spending } from '@/lib/personal';
 import { isPhoneApp, smsStatus } from '@/lib/client-data';
 import { newTransactionId } from '@/lib/transaction-id';
 import type { Ctx } from '../tracker';
+import { CurrencySettings, ConverterPage } from './currency-settings';
+import { MoneyProvider } from './money';
 import { AccountPage, syncLine } from './account';
-import { CatIcon, Empty, Ring, Row, Section, Seg, Sheet, TxRow, money, monthName, shortDate, useBack, useBackup } from './kit';
+import { CatIcon, Empty, Ring, Row, Section, Seg, Sheet, TxRow, monthName, shortDate, useBack, useBackup } from './kit';
 import { StatementPage } from './statement';
 import { PortfolioPage } from './portfolio';
 import { RecurringPage, useRecurring } from './recurring';
@@ -15,10 +19,11 @@ import { ReminderRow } from './reminder';
 import { InstallRow } from './install';
 import { ReviewPage } from './review';
 
-export type Page='statement'|'portfolio'|'recurring'|'account'|'review'|'habits'|'income'|'people'|'plan'|'categories'|'backup'|'deleted'|'privacy';
+export type Page='currency'|'converter'|'statement'|'portfolio'|'recurring'|'account'|'review'|'habits'|'income'|'people'|'plan'|'categories'|'backup'|'deleted'|'privacy';
 const personalOf=(ctx:Ctx)=>ctx.data.personal||defaultPersonal();
 
 export function MoreScreen({ctx}:{ctx:Ctx}){
+  const {money}=useMoney();
   const backup=useBackup(),state=personalOf(ctx),pending=ctx.sms.inbox.ready.length,sms=ctx.sms.status,deleted=ctx.data.transactions.filter(t=>t.deleted).length;
   const recurring=useRecurring(ctx),perMonth=recurring.reduce((n,r)=>n+r.perMonth,0);
   return <div className="screen">
@@ -39,6 +44,8 @@ export function MoreScreen({ctx}:{ctx:Ctx}){
       <Row icon={<Landmark size={20}/>} tone="blue" title="Portfolio" sub={(()=>{const p=ctx.data.portfolio,n=(p?.funds.length||0)+(p?.assets.length||0);return n?`${n} holding${n===1?'':'s'} · net worth`:'Mutual funds, FDs, EPF and more';})()} onClick={()=>ctx.open('portfolio')}/>
       <Row icon={<Tag size={20}/>} tone="purple" title="Categories" sub={`${ctx.data.categories.length} categories`} onClick={()=>ctx.open('categories')}/></div></Section>
     <Section title="Data & privacy"><div className="card list">
+      <Row icon={<Landmark size={20}/>} title="Currency & setup" sub={`Reporting in ${ctx.currency}`} onClick={()=>ctx.open('currency')}/>
+      <Row icon={<Landmark size={20}/>} title="Currency converter" sub="Historical rates and offline conversions" onClick={()=>ctx.open('converter')}/>
       <Row icon={<ShieldCheck size={20}/>} tone={backup.protected?'green':'amber'} title="Backup & restore" sub={!isPhoneApp()?'Export a JSON copy any time':backup.protected?`Last copy ${backup.lastSuccess?new Date(backup.lastSuccess).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'pending'}`:'Not protected yet'} onClick={()=>ctx.open('backup')}/>
       <Row icon={<Download size={20}/>} title="Export this month (CSV)" right={null} onClick={()=>ctx.exportData('csv')}/>
       <Row icon={<Trash2 size={20}/>} title="Recently deleted" sub={`${deleted} entr${deleted===1?'y':'ies'}`} onClick={()=>ctx.open('deleted')}/>
@@ -47,11 +54,12 @@ export function MoreScreen({ctx}:{ctx:Ctx}){
   </div>;
 }
 
-export const PAGE_TITLES:Record<Page,string>={statement:'Import statement',portfolio:'Portfolio',recurring:'Repeating payments',account:'Account & sync',review:'Review',habits:'Habits & tasks',income:'Income & business',people:'People & splits',plan:'Savings plan',categories:'Categories',backup:'Backup & restore',deleted:'Recently deleted',privacy:'Privacy'};
+export const PAGE_TITLES:Record<Page,string>={currency:'Currency & setup',converter:'Currency converter',statement:'Import statement',portfolio:'Portfolio',recurring:'Repeating payments',account:'Account & sync',review:'Review',habits:'Habits & tasks',income:'Income & business',people:'People & splits',plan:'Savings plan',categories:'Categories',backup:'Backup & restore',deleted:'Recently deleted',privacy:'Privacy'};
 /** A More page's content, without the phone's back bar: the desktop layout shows it in its own frame. */
 export function PageBody({page,ctx}:{page:Page;ctx:Ctx}){
-  const body:Record<Page,()=>ReactNode>={statement:()=><StatementPage ctx={ctx}/>,portfolio:()=><PortfolioPage ctx={ctx}/>,recurring:()=><RecurringPage ctx={ctx}/>,account:()=><AccountPage ctx={ctx}/>,review:()=><ReviewPage ctx={ctx}/>,habits:()=><HabitsPage ctx={ctx}/>,income:()=><IncomePage ctx={ctx}/>,people:()=><PeoplePage ctx={ctx}/>,plan:()=><PlanPage ctx={ctx}/>,
+  const body:Record<Page,()=>ReactNode>={currency:()=><CurrencySettings ctx={ctx}/>,converter:()=><ConverterPage ctx={ctx}/>,statement:()=><StatementPage ctx={ctx}/>,portfolio:()=><PortfolioPage ctx={ctx}/>,recurring:()=><RecurringPage ctx={ctx}/>,account:()=><AccountPage ctx={ctx}/>,review:()=><ReviewPage ctx={ctx}/>,habits:()=><HabitsPage ctx={ctx}/>,income:()=><IncomePage ctx={ctx}/>,people:()=><PeoplePage ctx={ctx}/>,plan:()=><PlanPage ctx={ctx}/>,
     categories:()=><CategoriesPage ctx={ctx}/>,backup:()=><BackupPage ctx={ctx}/>,deleted:()=><DeletedPage ctx={ctx}/>,privacy:()=><PrivacyPage/>};
+  if(['review','statement','portfolio'].includes(page)){const raw={...ctx,data:ctx.rawData,currency:'INR'};const content=page==='review'?<ReviewPage ctx={raw}/>:page==='statement'?<StatementPage ctx={raw}/>:<PortfolioPage ctx={raw}/>;return <MoneyProvider currency="INR"><p className="foot-note">Amounts on this screen are in INR.</p>{content}</MoneyProvider>;}
   return <>{body[page]()}</>;
 }
 export function PageView({page,ctx,close}:{page:Page;ctx:Ctx;close:()=>void}){
@@ -99,6 +107,7 @@ function HabitSheet({ctx,close}:{ctx:Ctx;close:()=>void}){
 
 /* ---------- Income, people, plan ---------- */
 function IncomePage({ctx}:{ctx:Ctx}){
+  const {money}=useMoney();
   const [scope,setScope]=useState<'personal'|'business'>('personal'),rows=ctx.data.transactions.filter(t=>!t.deleted&&t.date.startsWith(ctx.month)&&(t.scope||'personal')===scope);
   const income=rows.filter(t=>t.kind==='income'),revenue=income.reduce((n,t)=>n+t.amount,0),cost=rows.reduce((n,t)=>n+spending(t),0),streams:Record<string,number>={};
   for(const t of income){const k=t.incomeStream||t.category||'Unlabelled';streams[k]=(streams[k]||0)+t.amount;}
@@ -109,6 +118,7 @@ function IncomePage({ctx}:{ctx:Ctx}){
     <p className="foot-note">Cash-based tracking, not tax accounting. Business entries stay out of personal budgets.</p></>;
 }
 function PeoplePage({ctx}:{ctx:Ctx}){
+  const {money}=useMoney();
   const s=summarize(ctx.data.transactions,ctx.data.categories,ctx.month).shared;
   return <><section className="hero small"><div className="hero-top"><span>Net with people · {monthName(ctx.month)}</span></div><span className="amount-big">{money(s.net)}</span><p className="hero-note">{money(s.fronted)} you paid for others − {money(s.received)} received</p></section>
     {!Object.keys(s.people).length&&<Empty icon={<Users size={26}/>} title="No splits this month" text="When you add an expense, choose who you split it with. Settle-ups from them show here too."/>}
@@ -117,13 +127,14 @@ function PeoplePage({ctx}:{ctx:Ctx}){
     <p className="foot-note">Splits are equal shares. Confirm who paid for whom before asking anyone to settle.</p></>;
 }
 function PlanPage({ctx}:{ctx:Ctx}){
-  const state=personalOf(ctx),[form,setForm]=useState(()=>Object.fromEntries((['income','goal','ceiling','rd','sip'] as const).map(k=>[k,(state.plan[k]/100).toString()])) as Record<'income'|'goal'|'ceiling'|'rd'|'sip',string>);
+  const {money}=useMoney();
+  const state=personalOf(ctx),[form,setForm]=useState(()=>Object.fromEntries((['income','goal','ceiling','rd','sip'] as const).map(k=>[k,minorText(state.plan[k],ctx.currency)])) as Record<'income'|'goal'|'ceiling'|'rd'|'sip',string>);
   const [start,setStart]=useState(state.plan.start),[end,setEnd]=useState(state.plan.end),[problem,setProblem]=useState('');
   const fields:[keyof typeof form,string][]=[['income','Take-home income'],['ceiling','Spending ceiling'],['goal','Stretch goal'],['rd','RD each month'],['sip','SIP each month']];
-  async function save(){try{const plan={...state.plan,start,end};for(const [k] of fields)plan[k]=parseMoney(form[k]||'0');setProblem('');await ctx.mutate({action:'plan',plan},'Plan saved');}catch(e){setProblem((e as Error).message);}}
-  const emergency=(()=>{try{return Math.max(0,parseMoney(form.income||'0')-parseMoney(form.ceiling||'0')-parseMoney(form.rd||'0')-parseMoney(form.sip||'0'));}catch{return 0;}})();
+  async function save(){try{const plan={...state.plan,start,end};for(const [k] of fields)plan[k]=parseMinor(form[k]||'0',ctx.currency);setProblem('');await ctx.mutate({action:'plan',plan},'Plan saved');}catch(e){setProblem((e as Error).message);}}
+  const emergency=(()=>{try{return Math.max(0,parseMinor(form.income||'0',ctx.currency)-parseMinor(form.ceiling||'0',ctx.currency)-parseMinor(form.rd||'0',ctx.currency)-parseMinor(form.sip||'0',ctx.currency));}catch{return 0;}})();
   return <><section className="card"><p className="muted">Plan a stretch of months: spend at most the ceiling, aim for the goal, and send the rest to RD, SIP and the emergency fund.</p>
-    {fields.map(([k,label])=><label className="field" key={k}><span>{label}</span><div className="money-input"><b>₹</b><input inputMode="decimal" aria-label={label} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value.replace(/[^\d.,]/g,'')})}/></div></label>)}
+    {fields.map(([k,label])=><label className="field" key={k}><span>{label}</span><div className="money-input"><b>{currencySymbol(ctx.currency)}</b><input inputMode="decimal" aria-label={label} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value.replace(/[^\d.,]/g,'')})}/></div></label>)}
     <div className="grid-2"><label className="field"><span>From</span><input type="month" value={start} onChange={e=>setStart(e.target.value)}/></label><label className="field"><span>To</span><input type="month" value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
     <div className="callout"><ShieldCheck size={18}/><span>Left for your emergency fund each month: <b>{money(emergency)}</b></span></div>
     {problem&&<p className="form-error" role="alert">{problem}</p>}{ctx.error&&<p className="form-error" role="alert">{ctx.error}</p>}

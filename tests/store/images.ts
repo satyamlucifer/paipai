@@ -84,7 +84,7 @@ test('Play Store images',async({page,browser})=>{
   await art.setContent(`<body style="margin:0;font-family:system-ui,sans-serif"><div style="width:1024px;height:500px;display:flex;align-items:center;gap:56px;padding:0 64px;box-sizing:border-box;background:linear-gradient(135deg,#0B7A55,#1F4F3D);color:#F1F5E9;overflow:hidden">
     <div style="flex:1"><div style="width:96px;height:96px;border-radius:24px;overflow:hidden">${logo.replace('<svg ','<svg width="96" height="96" ')}</div>
       <h1 style="font-size:64px;margin:28px 0 8px;letter-spacing:-1px">PaiPai</h1><p style="font-size:30px;margin:0;opacity:.92">Every rupee, accounted for.</p>
-      <p style="font-size:20px;margin:18px 0 0;opacity:.75">Bank SMS to entries · budgets · net worth · private</p></div>
+      <p style="font-size:20px;margin:18px 0 0;opacity:.75">Bank SMS to entries · budgets · tracked assets · private</p></div>
     <img src="data:image/jpeg;base64,${home}" style="width:300px;border-radius:28px;border:8px solid #10261D;margin-top:160px;box-shadow:0 20px 50px rgba(0,0,0,.35)"></div></body>`);
   await art.screenshot({path:`${out}/feature-1024x500.jpg`,type:'jpeg',quality:92});
 

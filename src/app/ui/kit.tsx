@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftRight, Bike, Briefcase, Building2, Bus, ChevronLeft, ChevronRight, Coffee, Coins, CreditCard, Droplets, Dumbbell, Egg, Film, Flame, Fuel, Gift, GraduationCap, HeartHandshake, HeartPulse, House, KeyRound, Landmark, Laptop, LifeBuoy, Lock, Milk, Percent, PiggyBank, Plane, Receipt, RotateCcw, Scissors, Shapes, ShieldCheck, Shirt, ShoppingBag, ShoppingBasket, Smartphone, Sofa, Sparkles, Store, TrendingUp, Trophy, Umbrella, Users, Utensils, Wheat, Wifi, Wrench, X, Zap, type LucideIcon } from 'lucide-react';
+import { formatMinor } from '@/lib/currency';
+import { useMoney } from './money';
 import { currency, istToday, type Transaction } from '@/lib/ledger';
 import { isPhoneApp } from '@/lib/client-data';
 
@@ -22,8 +24,8 @@ export const neutralKind=(kind:string)=>['transfer','card_payment','savings','de
 
 /** Large amount with the paise set smaller, the way banking apps show balances. */
 export function Amount({value,testId}:{value:number;testId?:string}){
-  const p=Math.abs(value%100);
-  return <span className="amount-big" data-testid={testId}>{currency(value-value%100,0)}{p?<small>.{String(p).padStart(2,'0')}</small>:null}</span>;
+  const {money}=useMoney();
+  return <span className="amount-big" data-testid={testId}>{money(value)}</span>;
 }
 
 /* ---------- Category icons ---------- */
@@ -77,10 +79,11 @@ export function Toggle({label,sub,checked,onChange,disabled}:{label:string;sub?:
   return <label className="toggle"><span><strong>{label}</strong>{sub&&<small>{sub}</small>}</span><input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={e=>onChange(e.target.checked)}/><i aria-hidden="true"/></label>;
 }
 export function TxRow({t,onClick}:{t:Transaction;onClick:()=>void}){
+  const {money,currency:code}=useMoney();
   const amount=['expense','refund'].includes(t.kind)?t.share:t.amount,isIn=inflow(t.kind),neutral=neutralKind(t.kind);
   const meta=[t.item,t.category||kindLabel[t.kind],t.account!=='Unspecified payment account'&&t.account,t.splitCount>1&&'Split 4 ways',t.source==='sms'&&'SMS'].filter(Boolean).join(' · ');
   return <button className="tx" onClick={onClick}><CatIcon category={t.category} kind={t.kind}/><span className="tx-main"><strong>{t.description}</strong><small>{meta}</small></span>
-    <span className={`tx-amt ${isIn?'in':neutral?'neutral':''}`}>{isIn?'+':neutral?'':'−'}{money(amount)}{t.needsReview&&<em>Check</em>}</span></button>;
+    <span className={`tx-amt ${isIn?'in':neutral?'neutral':''}`}>{isIn?'+':neutral?'':'−'}{money(amount)}{t.fx&&t.fx.currency!==code&&<small>{formatMinor(t.fx.minor,t.fx.currency)} {t.fx.currency}</small>}{t.needsReview&&<em>Check</em>}</span></button>;
 }
 export function MonthSwitch({months,month,setMonth}:{months:string[];month:string;setMonth:(m:string)=>void}){
   const i=months.indexOf(month);

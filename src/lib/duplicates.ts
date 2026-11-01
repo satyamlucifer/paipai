@@ -19,7 +19,8 @@ export function possibleDuplicates(transactions:Transaction[]):DuplicatePair[]{
     if(Date.parse(b.date)-Date.parse(a.date)>DAY)break;
     if(a.id===b.id||a.amount!==b.amount||a.account!==b.account||inward(a)!==inward(b))continue;
     const from=channel(a);
-    if(from===channel(b)&&!(from==='manual'&&a.date===b.date&&same(a.description)===same(b.description)))continue;
+    const sameEvidence=!!a.captureId&&a.captureId===b.captureId||!!a.bankReference&&a.bankReference===b.bankReference;
+    if(!sameEvidence&&from===channel(b)&&!(from==='manual'&&a.date===b.date&&same(a.description)===same(b.description)))continue;
     if(a.bankReference&&b.bankReference&&a.bankReference!==b.bankReference)continue;
     if(a.payeeId&&b.payeeId&&a.payeeId!==b.payeeId)continue;
     if(a.keepSeparate?.includes(b.id)||b.keepSeparate?.includes(a.id))continue;

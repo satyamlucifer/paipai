@@ -1,6 +1,6 @@
 'use client';
+import { useMoney } from '../ui/money';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { money, short } from '../ui/kit';
 
 /* Desktop charts. Colours passed the dataviz validator against the white card (contrast, colour-blind separation):
  * this month PaiPai green, the comparison month blue. Text never wears a series colour; lines are 2px, end dots 4px
@@ -13,8 +13,8 @@ function useWidth<T extends HTMLElement>(){
   return [ref,width] as const;
 }
 /** Round tick values (₹0, ₹20K, ₹40K…) that cover `max`. */
-function ticks(max:number,count=4){
-  const raw=Math.max(max,100)/count,pow=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(m=>m*pow).find(s=>s>=raw)!;
+function ticks(max:number,count=4,scale=100){
+  const raw=Math.max(max,scale)/count,pow=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(m=>m*pow).find(s=>s>=raw)!;
   return Array.from({length:count+1},(_,i)=>i*step);
 }
 export const Legend=({items}:{items:[string,string,'line'|'rect'][]})=><div className="chart-legend">{items.map(([label,color,shape])=>
@@ -23,8 +23,9 @@ export const Legend=({items}:{items:[string,string,'line'|'rect'][]})=><div clas
 interface LineProps {days:number;now:number[];before:number[];beforeName:string;budget?:number;label:(day:number)=>string}
 /** Cumulative spending through the month: this month (to today), the previous month, and a straight budget line. */
 export function SpendLine({days,now,before,beforeName,budget,label}:LineProps){
+  const {money,short,scale}=useMoney();
   const [ref,w]=useWidth<HTMLDivElement>(),[hover,setHover]=useState<number|null>(null);
-  const h=260,L=56,R=84,T=14,B=28,max=Math.max(...now,...before,budget||0,1),grid=ticks(max),top=grid.at(-1)!;
+  const h=260,L=56,R=84,T=14,B=28,max=Math.max(...now,...before,budget||0,1),grid=ticks(max,4,scale),top=grid.at(-1)!;
   const x=(i:number)=>L+(days>1?i/(days-1):0)*Math.max(w-L-R,1),y=(v:number)=>T+(1-v/top)*(h-T-B);
   const path=(vals:number[])=>vals.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
   const last=now.length-1,prev=Math.min(before.length,days)-1;
@@ -59,6 +60,7 @@ export function SpendLine({days,now,before,beforeName,budget,label}:LineProps){
 
 /** Ranked amounts as thin horizontal bars, every value labelled at the bar's end. */
 export function BarList({items,onPick}:{items:{key:string;label:ReactNode;value:number;note?:string}[];onPick?:(key:string)=>void}){
+  const {money}=useMoney();
   const max=Math.max(...items.map(i=>i.value),1);
   return <ul className="barlist">{items.map(i=><li key={i.key}><button type="button" disabled={!onPick} onClick={()=>onPick?.(i.key)}>
     <span className="bl-label">{i.label}</span><span className="bl-track"><i style={{width:`${Math.max(2,i.value/max*100)}%`}}/></span>
@@ -67,8 +69,9 @@ export function BarList({items,onPick}:{items:{key:string;label:ReactNode;value:
 
 /** One value per month as columns, the latest highlighted and labelled; the others show on hover or focus. */
 export function Columns({items}:{items:{label:string;value:number}[]}){
+  const {money,short,scale}=useMoney();
   const [ref,w]=useWidth<HTMLDivElement>(),[hover,setHover]=useState<number|null>(null);
-  const h=220,L=56,R=12,T=24,B=28,grid=ticks(Math.max(...items.map(i=>i.value),1)),top=grid.at(-1)!;
+  const h=220,L=56,R=12,T=24,B=28,grid=ticks(Math.max(...items.map(i=>i.value),1),4,scale),top=grid.at(-1)!;
   const band=(w-L-R)/Math.max(items.length,1),bw=Math.min(24,band*0.5),y=(v:number)=>T+(1-v/top)*(h-T-B);
   const col=(i:number,v:number)=>{const x0=L+band*i+(band-bw)/2,y0=y(v),base=y(0),r=Math.min(4,base-y0);
     return `M${x0},${base}V${y0+r}Q${x0},${y0} ${x0+r},${y0}H${x0+bw-r}Q${x0+bw},${y0} ${x0+bw},${y0+r}V${base}Z`;};

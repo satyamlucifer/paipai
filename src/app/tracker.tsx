@@ -9,6 +9,10 @@ import { reminderSummary } from '@/lib/reminder';
 import { istToday, type Transaction } from '@/lib/ledger';
 import { draftFor, fromText, type Hints, type Suggestion } from '@/capture/sms';
 import { newTransactionId } from '@/lib/transaction-id';
+import { minorText } from '@/lib/currency';
+import { reportingView } from '@/lib/reporting';
+import { MoneyProvider } from './ui/money';
+import { Onboarding } from './ui/onboarding';
 import { Sheet, goBack, monthName } from './ui/kit';
 import { useSms, type SmsState } from './ui/review';
 import { ActivityScreen, BudgetsScreen, HomeScreen, InsightsScreen } from './ui/screens';
@@ -22,10 +26,10 @@ import { DesktopApp, SignInPage, useDesktop } from './desktop/shell';
 
 export type Tab='home'|'activity'|'budgets'|'insights'|'more';
 /** Everything a screen needs, passed as one object so screens stay simple. */
-export interface Ctx {data:Snapshot;month:string;months:string[];setMonth:(m:string)=>void;busy:boolean;error:string;sms:SmsState;cloud:Cloud;
+export interface Ctx {data:Snapshot;rawData:Snapshot;currency:string;setup:()=>void;month:string;months:string[];setMonth:(m:string)=>void;busy:boolean;error:string;sms:SmsState;cloud:Cloud;
   mutate:(payload:unknown,message:string,undoId?:string)=>Promise<boolean>;edit:(t?:Transaction)=>void;review:(s:Suggestion)=>void;open:(p:Page)=>void;go:(t:Tab)=>void;exportData:(format:'json'|'csv')=>void;restore:()=>void}
 const TABS:[Tab,string,typeof House][]=[['home','Home',House],['activity','Activity',ReceiptText],['budgets','Budgets',Target],['insights','Insights',ChartPie],['more','More',LayoutGrid]];
-const amountText=(n:number)=>`${Math.floor(n/100)}.${String(n%100).padStart(2,'0')}`;
+const amountText=(n:number)=>minorText(n,'INR');
 
 function planMonths(data:Snapshot|null){
   const p=data?.personal?.plan||defaultPersonal().plan,months:string[]=[],d=new Date(p.start+'-01T12:00:00Z');
@@ -42,6 +46,10 @@ export default function Tracker(){
   const [month,setMonth]=useState(istToday().slice(0,7)),[editing,setEditing]=useState<{t?:Transaction;draft?:Suggestion}|null>(launch==='add'?{}:null);
   const [importing,setImporting]=useState<Snapshot|null>(null),[toast,setToast]=useState<{text:string;undo?:string}|null>(null);
   const [signinPrompt,setSigninPrompt]=useState(()=>{if(!isPhoneApp())return false;try{return !localStorage.getItem('paipai-signin-prompted');}catch{return true;}});
+  const [setupRequested,setSetupRequested]=useState(false),[setupLater,setSetupLater]=useState(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('paipai-setup-later')==='1';}catch{return false;}});
+  const report=useMemo(()=>data?reportingView(data):null,[data]);
+  const missingDates=report?.missing.join(',')||'';
+  useEffect(()=>{if(!missingDates)return;let live=true;changeData({action:'ensure-reporting'}).then(d=>{if(live)setData(d);},e=>{if(live)setError((e as Error).message);});return()=>{live=false;};},[missingDates]);
   // Community suggestions for UPI IDs in the SMS inbox, fetched by the cloud hook once you are signed in.
   const [hints,setHints]=useState<Hints>({}),sms=useSms(data,hints);
   const addHints=useCallback((found:Hints)=>setHints(h=>({...h,...found})),[]);
@@ -91,7 +99,7 @@ export default function Tracker(){
     const cells=(x:unknown)=>`"${String(x??'').replaceAll('"','""')}"`,safe=(x:string)=>/^[=+@\-\t\r]/.test(x)?"'"+x:x;
     const rows=data.transactions.filter(t=>!t.deleted&&t.date.startsWith(month));
     const content=format==='json'?JSON.stringify({...data,version:2,exportedAt:new Date().toISOString()},null,2):
-      [['Date','Paid to','What for','Category','Kind','Paid INR','My share INR','Account','One-time','Needs review','Notes','Location','Tags','Workspace','Income stream','Essential','Source'],...rows.map(t=>[t.date,safe(t.description),safe(t.item||''),safe(t.category||''),t.kind,amountText(t.amount),amountText(t.share),safe(t.account),t.oneTime,t.needsReview,safe(t.note),safe(t.location||''),safe((t.tags||[]).join('; ')),t.scope||'personal',safe(t.incomeStream||''),t.essential||false,t.source])].map(r=>r.map(cells).join(',')).join('\r\n');
+      [['Date','Paid to','What for','Category','Kind','Paid INR','My share INR','Account','One-time','Needs review','Notes','Location','Tags','Workspace','Income stream','Essential','Source','Original amount','Original currency','Exchange rate to INR','Rate date','Rate source','Reporting amount','Reporting currency'],...rows.map(t=>[t.date,safe(t.description),safe(t.item||''),safe(t.category||''),t.kind,amountText(t.amount),amountText(t.share),safe(t.account),t.oneTime,t.needsReview,safe(t.note),safe(t.location||''),safe((t.tags||[]).join('; ')),t.scope||'personal',safe(t.incomeStream||''),t.essential||false,t.source,t.fx?minorText(t.fx.minor,t.fx.currency):amountText(t.amount),t.fx?.currency||'INR',t.fx?.quote.rate||'1',t.fx?.quote.rateDate||t.date,t.fx?.quote.source||'identity',(()=>{const v=report?.snapshot.transactions.find(r=>r.id===t.id);return v?minorText(v.amount,data.preferences?.baseCurrency||'INR'):'';})(),data.preferences?.baseCurrency||'INR'])].map(r=>r.map(cells).join(',')).join('\r\n');
     saveExport(`paipai-${format==='csv'?month:'backup'}.${format}`,format==='json'?'application/json':'text/csv',format==='csv'?'﻿'+content:content);
   }
   if(!data)return <div className="splash"><span className="logo big"><LogoMark size={44} color="#fff"/></span><h1>PaiPai</h1><p>{error||'Opening your money…'}</p><span className="splash-caption">Every rupee, accounted for.</span>
@@ -99,27 +107,31 @@ export default function Tracker(){
     {importing&&<ImportSheet incoming={importing} current={null} busy={busy} close={()=>setImporting(null)} confirm={confirmImport}/>}</div>;
   // The web keeps your data in your account, so it asks you to sign in; the phone app also works without one.
   if(!isPhoneApp()&&!cloud.account)return cloud.checked?<SignInPage cloud={cloud}/>:<div className="splash"><span className="logo big"><LogoMark size={44} color="#fff"/></span><h1>PaiPai</h1><p>Opening your money…</p></div>;
-  const ctx:Ctx={data,month,months,setMonth,busy,error,sms,cloud,mutate,exportData,restore,
-    edit:t=>{setError('');setEditing({t});},review:s=>{setError('');setEditing({t:draftFor(s,newTransactionId()),draft:s});},
+  const ctx:Ctx={data:report!.snapshot,rawData:data,currency:data.preferences?.baseCurrency||'INR',setup:()=>setSetupRequested(true),month,months,setMonth,busy,error,sms,cloud,mutate,exportData,restore,
+    edit:t=>{setError('');setEditing({t:t?data.transactions.find(row=>row.id===t.id)||t:undefined});},review:s=>{setError('');setEditing({t:draftFor(s,newTransactionId()),draft:s});},
     open:p=>{setError('');setPage(p);window.scrollTo(0,0);},go:t=>{setPage(null);setTab(t);window.scrollTo(0,0);}};
   const pending=sms.inbox.ready.length,active=editing||sharedEdit;
+  const closeSetup=()=>{setSetupRequested(false);setSetupLater(true);try{localStorage.setItem('paipai-setup-later','1');}catch{}};
+  const needsSetup=setupRequested||(!data.preferences?.onboarding&&!setupLater&&cloud.checked&&!cloud.syncing&&(!cloud.account||cloud.lastSync!==null||!!cloud.error)&&!signinPrompt);
+  const missingBanner=report!.missing.length>0&&<div className="banner error" role="alert"><span>Reporting totals are incomplete: historical rates are missing for {report!.missing.length} dates. Original entries are safe.</span><button className="btn ghost sm" disabled={busy} onClick={()=>mutate({action:'ensure-reporting'},'Reporting conversions ready')}>Retry rates</button><button className="btn ghost sm" onClick={()=>ctx.open('currency')}>Currency settings</button></div>;
   const banner=error&&!active&&<div className="banner error" role="alert"><span>{error}</span><button className="icon-btn" aria-label="Dismiss error" onClick={()=>setError('')}><X size={16}/></button></div>;
   const overlays=<>
+    {needsSetup&&!active&&<Onboarding ctx={ctx} close={closeSetup}/>}
     {active&&<AddSheet key={active.t?.id||'new'} ctx={ctx} transaction={active.t} draft={active.draft} close={()=>{setEditing(null);setShared('');setError('');}}/>}
     {importing&&<ImportSheet incoming={importing} current={data} busy={busy} close={()=>setImporting(null)} confirm={confirmImport}/>}
     {isPhoneApp()&&cloud.checked&&!cloud.account&&signinPrompt&&<SignInPrompt cloud={cloud} close={dismissSignIn}/>}
     {toast&&<div className="toast" role="status"><Check size={18}/><span>{toast.text}</span>{toast.undo&&<button onClick={()=>{const id=toast.undo!;setToast(null);mutate({action:'restore',id},'Transaction restored');}}>Undo</button>}</div>}</>;
-  if(desktop)return <div className="desk">{banner}<DesktopApp ctx={ctx}/>{overlays}</div>;
-  return <div className={`app ${!cloud.account?'signed-out':''}`}>
+  if(desktop)return <MoneyProvider currency={ctx.currency}><div className="desk">{missingBanner}{banner}<DesktopApp ctx={ctx}/>{overlays}</div></MoneyProvider>;
+  return <MoneyProvider currency={ctx.currency}><div className={`app ${!cloud.account?'signed-out':''}`}>
     {!cloud.account&&<aside className="account-strip" aria-label="Account sign-in"><div><strong>Keep your records in your account</strong><small>Phone and web, together</small></div><button className="btn primary" onClick={()=>setSigninPrompt(true)}>Sign in / Sign up</button></aside>}
-    {banner}
+    {missingBanner}{banner}
     <main className="view" key={page||tab}>{page?<PageView page={page} ctx={ctx} close={()=>setPage(null)}/>
       :tab==='home'?<HomeScreen ctx={ctx}/>:tab==='activity'?<ActivityScreen ctx={ctx}/>:tab==='budgets'?<BudgetsScreen ctx={ctx}/>:tab==='insights'?<InsightsScreen ctx={ctx}/>:<MoreScreen ctx={ctx}/>}</main>
     {(!page||page==='review')&&<button className="fab" aria-label="Add expense" onClick={()=>ctx.edit()}><Plus size={26} strokeWidth={2.4}/></button>}
     <nav className="tabbar" aria-label="Main navigation">{TABS.map(([id,label,Icon])=>{const on=!page&&tab===id;return <button key={id} className={on?'on':''} aria-current={on?'page':undefined} onClick={()=>ctx.go(id)}>
       <span className="tab-icon"><Icon size={22} strokeWidth={on?2.4:2}/>{id==='more'&&pending>0&&<i className="dot-badge">{pending}</i>}</span><span>{label}</span></button>;})}</nav>
     {overlays}
-  </div>;
+  </div></MoneyProvider>;
 }
 
 function ImportSheet({incoming,current,busy,close,confirm}:{incoming:Snapshot;current:Snapshot|null;busy:boolean;close:()=>void;confirm:()=>void}){

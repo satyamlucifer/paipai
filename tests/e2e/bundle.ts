@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 /** Serves the built Android UI at its in-app origin. Native storage is mocked per test with localStorage. */
-export async function serveBundle(page:Page,options:{firstLaunch?:boolean}={}){
+export async function serveBundle(page:Page,options:{firstLaunch?:boolean;onboarding?:boolean}={}){
+  if(!options.onboarding)await page.addInitScript(()=>localStorage.setItem('paipai-setup-later','1'));
   if(!options.firstLaunch)await page.addInitScript(()=>localStorage.setItem('paipai-signin-prompted','1'));
   const assets=path.resolve('android/app/src/main/assets');
   await page.route('https://appassets.androidplatform.net/**',async route=>{

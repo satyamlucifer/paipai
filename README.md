@@ -1,6 +1,6 @@
 # PaiPai
 
-A personal money manager for India: bank SMS become entries you confirm, with budgets, splits, savings plans, insights and net worth. The Android app works offline on its own data; signing in with Google syncs it with other devices and the web tracker. Nothing in the code is specific to one person: a new install starts with generic categories (`src/lib/default-categories.json`), no plan, no habits and no people.
+A personal money manager for India: bank SMS become entries you confirm, with budgets, splits, savings plans, insights and tracked assets. The Android app works offline on its own data; signing in with Google syncs it with other devices and the web tracker. Nothing in the code is specific to one person: a new install starts with generic categories (`src/lib/default-categories.json`), no plan, no habits and no people.
 
 ## Run
 
@@ -48,7 +48,7 @@ npm run build
 
 See [the product review](docs/PRODUCT_REVIEW.md) for scope and accounting decisions.
 
-## Two Android builds (0.7.0)
+## Two Android builds (0.12.0)
 
 - **Standard** (`npm run android:apk` → `apk/standard/debug/app-standard-debug.apk`) declares **internet access** for optional sign-in and sync, notifications and run-at-startup for the optional evening reminder (`ReminderReceiver`), and no SMS permissions. Bank SMS come in when you share one from Messages (long-press → Share → PaiPai) or paste it on the Review screen. This is the APK to send to the phone through chat.
 - **SMS** (`npm run android:apk:sms` → `apk/sms/debug/app-sms-debug.apk`) adds automatic capture (READ_SMS, RECEIVE_SMS, notifications). In India, Google Play Protect blocks apps declaring SMS permissions when they are sideloaded from a browser, messaging app or file manager, and Android 15+ locks the SMS permission for such installs. Install this build only over USB: `~/Library/Android/sdk/platform-tools/adb install -r android/app/build/outputs/apk/sms/debug/app-sms-debug.apk`. If SMS still shows "Restricted setting": App info → ⋮ → Allow restricted settings.
@@ -76,11 +76,11 @@ See [the product review](docs/PRODUCT_REVIEW.md) for scope and accounting decisi
 
 Implemented: Android manual/share-SMS entry; optional Google sign-in and sync; learned payees and opt-in community suggestions; desktop and narrow-screen tracker; editable transactions, categories, budgets, splits, savings, income, habits, recovery copies and exports. The public site uses made-up screenshots.
 
-Still pending: bank-statement import, direct bank/card connections, holdings and portfolio tracking, and deployment/real-device Google sign-in verification. Account linking in the current code means Google sign-in, not bank linking. No bank credentials are requested.
+Implemented since this checkpoint: bank-statement CSV import, reviewable duplicates, portfolio tracking with CDSL CAS import, repeating-payment detection, reminders, an installable web app, multiple transaction currencies and onboarding. Still pending: live bank/card connections and physical-device Google sign-in/recovery verification. Account linking in the current code means Google sign-in, not bank linking. No bank credentials are requested.
 
 `npm test` runs deterministic parser and accounting checks plus the real auth/sync stack on in-memory Postgres. The real Neon smoke test and private bank-SMS samples are separate: `npm run smoke:db` and `npm run test:sms:real`. The latter requires at least three private sample files, as described in `tests/fixtures/sms/README.md`; no real samples are bundled.
 
-See `docs/VALIDATION.md` for the checked build and known verification limits. The Play listing is a release draft; it must describe the actual permissions, optional sync and data collection. No public deployment or store submission was performed in this review.
+See `docs/VALIDATION.md` for the checked build and known verification limits. The Play listing is a release draft; it must describe the actual permissions, optional sync and data collection. No Play upload or store submission has been performed here.
 
 ## Production addresses and Android launch
 
@@ -92,7 +92,7 @@ One Vercel project (`paipai`, deployed from `main` on GitHub) serves both addres
 - **Google OAuth (Web client):** authorized JavaScript origin `https://paipai-web.vercel.app` and redirect URI `https://paipai-web.vercel.app/api/auth/callback/google`.
 - `npm run check:deployment -- https://paipai-web.vercel.app` checks the live API. The Vercel CLI uploads ignore only `.vercelignore` (not `.gitignore`), which keeps local data and keys out of manual deploys.
 
-Android 0.7.0 requests portrait orientation and uses the current PaiPai mark for the launcher, shortcut, native splash and UI loading screen. New phone users see a sign-in prompt; continuing offline leaves a persistent account action on app pages. The production API origin is `https://paipai-web.vercel.app`, overridable with `PAIPAI_API` for development.
+Android 0.12.0 requests portrait orientation and uses the current PaiPai mark for the launcher, shortcut, native splash and UI loading screen. New phone users see a sign-in prompt; continuing offline leaves a persistent account action on app pages. The production API origin is `https://paipai-web.vercel.app`, overridable with `PAIPAI_API` for development.
 
 ## Local database (Neon `dev` branch)
 
@@ -109,3 +109,15 @@ Mutual funds are valued with AMFI's daily NAV file (`/api/funds`, public, cached
 
 - `npm run test:cas:real` checks PDFs named `data/samples/cas*.pdf` (git-ignored) against their own totals, printing only counts. Set `CAS_PASSWORD` for a protected PDF.
 - `tests/fixtures/cas-sample.ts` is a made-up statement in the same layout; `tests/e2e/pdf.ts` writes it to a real PDF for the browser tests.
+
+## 0.12.0: currencies and setup
+
+First-run setup asks for a reporting currency (INR by default), optional preferred name, income/ceiling and habits. It explains Google sync and external recovery copies. SMS and notification permissions are requested only through their optional controls; the standard APK never declares SMS permission. Setup can be skipped and reopened in More → Currency & setup.
+
+Each expense, refund, income or other manual entry can use an ISO currency. Original integer minor units and the historical quote are retained on the entry; INR remains the canonical accounting unit for existing imports and sync. Reports use saved historical INR-to-reporting-currency quotes, with a preview before a settings change. Missing conversions are explicitly flagged and excluded from reporting totals until resolved; no live rate silently changes saved entries. Original amounts, quote source/date and reporting amounts are included in CSV, JSON backups and sync. JPY and BHD use their ISO minor-unit precision.
+
+`GET /api/fx?from=USD&to=INR&date=2026-10-29` uses Frankfurter v2, then dated fawazahmed0 snapshots and their mirror. Only currency codes and dates go to rate providers. Effective dates may be earlier on non-publishing days and are shown. Public server instances use a bounded cache; Next's fetch cache and a bounded device cache reduce repeat requests. Saved transaction and reporting quotes survive backup/restore. Manual INR-per-original-currency rates allow offline entry when no quote is available. No API keys or new environment variables are needed.
+
+Changing reporting currency leaves the canonical ledger intact. Budget targets use the saved reference quote shown in settings, while transactions use historical quotes. Bank SMS/CSV/CAS and investment valuations remain INR and are labelled; foreign-currency SMS parsing and foreign portfolio valuation are outside this release. Portfolio totals are labelled tracked assets rather than net worth because liabilities are not included.
+
+Reliability fixes: portfolio deletion markers survive concurrent sync; same bank evidence can be reviewed across two SMS captures; recurring-series dismissal uses a per-series identity; ambiguous AA account identity is rejected. There is still no live Account Aggregator consent/fetch integration.

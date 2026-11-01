@@ -31,8 +31,8 @@ export function NetWorthCard({ctx}:{ctx:Ctx}){
   if(!p||!p.funds.length&&!p.assets.length&&!p.holdings?.length)return null;
   const t=portfolioTotals(p,prices);
   return <button className="card networth" onClick={()=>ctx.open('portfolio')}><span className="cat-icon t-blue" aria-hidden="true"><Landmark size={20}/></span>
-    <span className="row-main"><small>Net worth</small><strong className="tabular">{money(t.total)}</strong>
-      <small>Mutual funds {short(t.fundsTotal+t.casFundsTotal)}{t.sharesTotal?` · Shares ${short(t.sharesTotal)}`:''} · Other assets {short(t.assetsTotal)}{t.asOf?` · NAV ${shortDate(t.asOf)}`:''}</small></span><ChevronRight size={18} aria-hidden="true"/></button>;
+    <span className="row-main"><small>{t.missing?'Known asset value (INR)':'Tracked assets (INR)'}</small><strong className="tabular">{money(t.total)}</strong>
+      <small>Mutual funds {short(t.fundsTotal+t.casFundsTotal)}{t.sharesTotal?` · Shares ${short(t.sharesTotal)}`:''} · Other assets {short(t.assetsTotal)}{t.asOf?` · NAV ${shortDate(t.asOf)}`:''}{t.missing?` · ${t.missing} unpriced holding(s) excluded`:''}</small></span><ChevronRight size={18} aria-hidden="true"/></button>;
 }
 
 /** Holdings from your statement, one row per security across accounts, largest first. */
@@ -82,12 +82,12 @@ export function PortfolioPage({ctx}:{ctx:Ctx}){
   const [fund,setFund]=useState<Fund|'new'|null>(null),[asset,setAsset]=useState<Asset|'new'|null>(null),[password,setPassword]=useState('');
   const {t,held}=useMemo(()=>{const t=portfolioTotals(p,prices);return {t,held:bySecurity(t.holdings)};},[p,prices]),cas=useCasImport(ctx,p);
   return <div className="stack portfolio">
-    <section className="hero small" aria-label="Net worth"><div className="hero-top"><span>Net worth</span>{t.asOf&&<span className="pill">NAV {shortDate(t.asOf)}</span>}</div>
+    <section className="hero small" aria-label="Tracked assets"><div className="hero-top"><span>{t.missing?'Known asset value (INR)':'Tracked assets (INR)'}</span>{t.asOf&&<span className="pill">NAV {shortDate(t.asOf)}</span>}</div>
       <span className="amount-big" data-testid="net-worth">{money(t.total)}</span>
       <div className="hero-stats"><div><small>Mutual funds</small><b>{short(t.fundsTotal+t.casFundsTotal)}</b></div><div><small>Shares</small><b>{short(t.sharesTotal)}</b></div>
         <div><small>Other assets</small><b>{short(t.assetsTotal)}</b></div></div></section>
     {offline&&<p className="note warn">Showing the last prices PaiPai saw{t.asOf?` (${shortDate(t.asOf)})`:''}. Connect to the internet for today’s NAV.</p>}
-    {!offline&&t.missing>0&&<p className="note warn">{t.missing} fund{t.missing===1?' has':'s have'} no price yet.</p>}
+    {!offline&&t.missing>0&&<p className="note warn">{t.missing} fund{t.missing===1?' has':'s have'} no price yet and are excluded from the known total above.</p>}
     <Section title="From your CAS" action={held.length>0&&!cas.step?<CasPicker cas={cas} label="Import a newer CAS"/>:undefined}>
       {cas.step?<div className="card cas-progress" role="status" aria-live="polite"><LoaderCircle size={22} className="spin" aria-hidden="true"/>
           <span className="row-main"><strong>{cas.step}</strong><small>Your statement is read on this device and never uploaded.</small></span></div>
@@ -118,7 +118,7 @@ export function PortfolioPage({ctx}:{ctx:Ctx}){
         <span className="row-main"><strong>{a.name}</strong><small>{ASSET_LABELS[a.kind]} · as of {shortDate(a.asOf)}</small></span><b className="tabular">{money(a.value)}</b></button>)}</div>
       :<p className="muted">Fixed deposits, EPF, PPF, NPS, gold or property: add what each is worth today and update it now and then.</p>}
     </Section>
-    <p className="foot-note">NAVs come from AMFI each evening; share prices are the statement’s. Values are estimates, not advice.</p>
+    <p className="foot-note">NAVs come from AMFI each evening; share prices are the statement’s. Values are estimates. Loans and card liabilities are not included in this asset total.</p>
     {fund&&<FundSheet ctx={ctx} fund={fund==='new'?null:fund} close={()=>setFund(null)}/>}
     {asset&&<AssetSheet ctx={ctx} asset={asset==='new'?null:asset} close={()=>setAsset(null)}/>}
     {cas.review&&<CasSheet ctx={ctx} review={cas.review} confirm={cas.confirm} close={cas.cancel}/>}

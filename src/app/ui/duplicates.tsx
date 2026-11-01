@@ -10,7 +10,8 @@ const via=(t:Transaction)=>t.captureId?'Bank SMS':t.source==='statement'?'Statem
 
 /** Shown on Activity and Transactions when entries look like one payment recorded twice. */
 export function DuplicatesNotice({ctx}:{ctx:Ctx}){
-  const pairs=useMemo(()=>possibleDuplicates(ctx.data.transactions),[ctx.data.transactions]),[open,setOpen]=useState(false);
+  const rows=ctx.rawData?.transactions||ctx.data.transactions;
+  const pairs=useMemo(()=>possibleDuplicates(rows),[rows]),[open,setOpen]=useState(false);
   if(!pairs.length)return null;
   return <>
     <button className="dup-notice" onClick={()=>setOpen(true)}><CopyCheck size={18}/><span><strong>{pairs.length} possible duplicate{pairs.length===1?'':'s'}</strong>

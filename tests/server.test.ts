@@ -180,3 +180,12 @@ it('rejects a sync if browser cookies changed to a different account before the 
   expect(response.status).toBe(409);
   expect((await sync(bob,{cursor:0,changes:[]})).body.changes).toEqual([]);
 });
+
+it('protects new currency fields from an older client that would strip them on edit',async()=>{
+  const token=await signIn('currency');
+  const original={...tx('foreign',120000),fx:{currency:'USD',minor:1200,quote:{from:'USD',to:'INR',rate:'100',requestedDate:'2026-10-28',rateDate:'2026-10-28',source:'manual'}}};
+  const first=await sync(token,{protocol:2,cursor:0,changes:[{kind:'tx',id:'foreign',data:original,updatedAt:100,deleted:false}]});expect(first.status).toBe(200);
+  const old=await sync(token,{cursor:0,changes:[rec('foreign',200)]});expect(old.status).toBe(409);expect(old.body.error).toMatch(/Update PaiPai/);
+  const current=await sync(token,{protocol:2,cursor:0,changes:[]});expect(current.body.changes[0].data.fx.minor).toBe(1200);
+  const stranger=await signIn('another');expect((await sync(stranger,{cursor:0,changes:[]})).status).toBe(200);
+});

@@ -27,7 +27,7 @@ test('phone: a monthly payment shows as due this month and can be hidden',async(
   await expect(page.getByText('No repeating payments yet')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading',{name:'Due this month'})).toHaveCount(0);
-  expect(JSON.parse(await page.evaluate(()=>localStorage.getItem('ledger')||'{}')).personal.notRecurring).toEqual(['netflix~monthly']);
+  expect(JSON.parse(await page.evaluate(()=>localStorage.getItem('ledger')||'{}')).personal.notRecurring).toEqual(['series:monthly:n1']);
   expect(errors).toEqual([]);
 });
 

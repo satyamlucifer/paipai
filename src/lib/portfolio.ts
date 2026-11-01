@@ -6,22 +6,23 @@ import type { FundPrice } from './amfi';
 export const ASSET_KINDS=['fd','epf','ppf','nps','gold','stocks','property','cash','other'] as const;
 export type AssetKind=typeof ASSET_KINDS[number];
 export const ASSET_LABELS:Record<AssetKind,string>={fd:'Fixed deposit',epf:'EPF',ppf:'PPF',nps:'NPS',gold:'Gold',stocks:'Stocks',property:'Property',cash:'Cash & savings',other:'Other'};
-export interface Fund {code:string;name:string;units:number;invested:number}
-export interface Asset {id:string;name:string;kind:AssetKind;value:number;asOf:string}
+export interface Fund {code:string;name:string;units:number;invested:number;updatedAt?:number}
+export interface Asset {id:string;name:string;kind:AssetKind;value:number;asOf:string;updatedAt?:number}
 /** A holding read from a CDSL statement (CAS, src/imports/cas.ts): shares, ETFs, bonds and mutual funds, with quantity in
  *  thousandths, price in ten-thousandths of a rupee and value/invested in paise, as the statement gives them. `code` is the
  *  AMFI scheme when the ISIN is a fund AMFI prices, so it can be valued at the day's NAV instead. */
 export interface Holding {key:string;account:string;isin:string;name:string;quantity:number;price:number;value:number;invested?:number;asOf:string;code?:string}
 /** The statement date each account was last imported from, kept also for accounts that came back empty. */
 export interface Statement {key:string;asOf:string}
-export interface Portfolio {funds:Fund[];assets:Asset[];holdings?:Holding[];statements?:Statement[]}
+export interface Portfolio {funds:Fund[];assets:Asset[];holdings?:Holding[];statements?:Statement[];removed?:{funds:Record<string,number>;assets:Record<string,number>}}
 
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/),paise=z.number().int().min(0).max(1e13),key=z.string().min(1).max(120);
 export const holdingSchema=z.object({key,account:z.string().min(1).max(120),isin:z.string().regex(/^IN[A-Z0-9]{10}$/),name:z.string().max(300),
   quantity:z.number().int().min(0).max(1e15),price:z.number().int().min(0).max(1e13),value:paise,invested:paise.optional(),asOf:date,code:z.string().regex(/^\d{1,8}$/).optional()});
 export const portfolioSchema=z.object({
-  funds:z.array(z.object({code:z.string().regex(/^\d{1,8}$/),name:z.string().min(1).max(200),units:z.number().int().min(1).max(1e13),invested:paise})).max(200),
-  assets:z.array(z.object({id:z.string().min(1).max(60),name:z.string().trim().min(1).max(80),kind:z.enum(ASSET_KINDS),value:paise,asOf:date})).max(200),
+  funds:z.array(z.object({code:z.string().regex(/^\d{1,8}$/),name:z.string().min(1).max(200),units:z.number().int().min(1).max(1e13),invested:paise,updatedAt:z.number().int().min(0).optional()})).max(200),
+  assets:z.array(z.object({id:z.string().min(1).max(60),name:z.string().trim().min(1).max(80),kind:z.enum(ASSET_KINDS),value:paise,asOf:date,updatedAt:z.number().int().min(0).optional()})).max(200),
+  removed:z.object({funds:z.record(z.string(),z.number().int().min(0)),assets:z.record(z.string(),z.number().int().min(0))}).optional(),
   holdings:z.array(holdingSchema).max(2000).optional(),statements:z.array(z.object({key,asOf:date})).max(200).optional(),
 });
 
@@ -66,5 +67,17 @@ export function portfolioTotals(p:Portfolio,prices:Record<string,FundPrice>){
   const fundsTotal=funds.reduce((n,f)=>n+(f.value??0),0),assetsTotal=p.assets.reduce((n,a)=>n+a.value,0);
   return {funds,fundsTotal,assetsTotal,holdings,casFundsTotal,sharesTotal,statementAsOf:(p.statements||[]).map(s=>s.asOf).sort().at(-1)||null,
     total:fundsTotal+assetsTotal+casFundsTotal+sharesTotal,invested:p.funds.reduce((n,f)=>n+f.invested,0),
-    missing:funds.filter(f=>f.value===null).length,asOf:funds.flatMap(f=>f.price?[f.price.date]:[]).sort().at(-1)||null};
+    missing:funds.filter(f=>f.value===null).length,asOf:funds.flatMap(f=>f.price?[f.price.date]:[]).sort().at(0)||null};
+}
+
+/** Deletions survive concurrent edits on another device; a later explicit add can restore an item. */
+export function mergePortfolio(older:Portfolio,newer:Portfolio):Portfolio{
+  const mergeRemoved=(a:Record<string,number>={},b:Record<string,number>={})=>Object.fromEntries([...new Set([...Object.keys(a),...Object.keys(b)])].map(k=>[k,Math.max(a[k]??0,b[k]??0)]));
+  const removed={funds:mergeRemoved(older.removed?.funds,newer.removed?.funds),assets:mergeRemoved(older.removed?.assets,newer.removed?.assets)};
+  const items=<T extends {updatedAt?:number}>(a:T[],b:T[],key:(t:T)=>string,deleted:Record<string,number>)=>{
+    const map=new Map(a.map(t=>[key(t),t]));for(const t of b){const prev=map.get(key(t));if(!prev||(t.updatedAt||0)>=(prev.updatedAt||0))map.set(key(t),t);}
+    return [...map.values()].filter(t=>deleted[key(t)]===undefined||(t.updatedAt||0)>deleted[key(t)]);
+  };
+  return {funds:items(older.funds,newer.funds,f=>f.code,removed.funds),assets:items(older.assets,newer.assets,a=>a.id,removed.assets),
+    ...(older.removed||newer.removed?{removed}:{}),...(older.statements||newer.statements?mergeStatements(older,newer):{})};
 }

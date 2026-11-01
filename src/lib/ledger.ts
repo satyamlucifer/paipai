@@ -1,3 +1,4 @@
+import type { FxAmount } from './currency';
 export type Kind = 'expense' | 'income' | 'savings' | 'transfer' | 'deposit' | 'card_payment' | 'settle_up' | 'refund';
 export interface Category {name: string; group: string; monthly_budget_paise: number; kind: string; legacy_names: string[]}
 export interface Transaction {
@@ -15,6 +16,8 @@ export interface Transaction {
   bankReference?:string;
   /** Entries the user said are different payments, so they are never offered as duplicates again. */
   keepSeparate?:string[];
+  /** Original payment and locked conversion into the canonical INR ledger. */
+  fx?:FxAmount;
 }
 export interface Posting {account: string; amount: number; category?: string; group?: string}
 export const defaultAccounts = ['Bank account','Cash','UPI Lite','Credit card','Unspecified payment account'];

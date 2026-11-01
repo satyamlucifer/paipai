@@ -28,7 +28,7 @@ type Item=[Section,string,LucideIcon];
 const NAV:[string,Item[]][]=[
   ['',[['overview','Overview',LayoutDashboard],['transactions','Transactions',ReceiptText],['budgets','Budgets',Target],['insights','Insights',ChartPie]]],
   ['Money',[['people','People & splits',Users],['income','Income & business',Briefcase],['plan','Savings plan',PiggyBank],['recurring','Repeating payments',Repeat],['portfolio','Portfolio',Landmark],['categories','Categories',Tag],['habits','Habits & tasks',Footprints],['review','Bank SMS',MessageSquareText],['statement','Import statement',ReceiptText]]],
-  ['Settings',[['account','Account & sync',UserRound],['backup','Backup & export',FolderLock],['deleted','Recently deleted',Trash2],['privacy','Privacy',Lock]]],
+  ['Settings',[['currency','Currency & setup',Landmark],['converter','Converter',Landmark],['account','Account & sync',UserRound],['backup','Backup & export',FolderLock],['deleted','Recently deleted',Trash2],['privacy','Privacy',Lock]]],
 ];
 const TITLES:Record<Section,string>={overview:'Overview',transactions:'Transactions',budgets:'Budgets',insights:'Insights',...PAGE_TITLES,review:'Bank SMS',backup:'Backup & export'};
 const MONTHLY=new Set<Section>(['overview','transactions','budgets','insights','people','income']);

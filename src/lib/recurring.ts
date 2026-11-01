@@ -32,9 +32,9 @@ const payeeOf=(t:Transaction)=>t.payeeId||t.description.toLowerCase().replace(/[
 /** Splits one payee's payments into groups of about the same amount (the largest at most 10% above the smallest). */
 function byAmount(ts:Transaction[]){
   const groups:Transaction[][]=[];
-  for(const t of [...ts].sort((a,b)=>a.amount-b.amount)){
+  for(const t of [...ts].sort((a,b)=>(a.fx?.minor??a.amount)-(b.fx?.minor??b.amount))){
     const g=groups.at(-1);
-    if(g&&t.amount<=g[0].amount*SAME_AMOUNT)g.push(t);else groups.push([t]);
+    if(g&&(t.fx?.minor??t.amount)<=(g[0].fx?.minor??g[0].amount)*SAME_AMOUNT)g.push(t);else groups.push([t]);
   }
   return groups;
 }
@@ -66,14 +66,15 @@ export function recurringPayments(transactions:Transaction[],today:string,hidden
   const byPayee=new Map<string,Transaction[]>();
   for(const t of transactions){
     if(t.deleted||!OUTFLOWS.has(t.kind)||t.amount<=0||t.date>today)continue;
-    const p=payeeOf(t);if(!p)continue;
+    const payee=payeeOf(t);if(!payee)continue;const p=JSON.stringify([t.scope||'personal',t.account,t.kind,payee,t.fx?.currency||'INR']);
     const list=byPayee.get(p);if(list)list.push(t);else byPayee.set(p,[t]);
   }
   const out:Recurring[]=[];
-  for(const [payee,ts] of byPayee)for(const group of byAmount(ts)){
+  for(const ts of byPayee.values())for(const group of byAmount(ts)){
     const s=series(group,today);if(!s)continue;
-    const key=`${payee}~${s.cadence}`;
-    if(!hidden.includes(key))out.push({key,...s});
+    const anchor=[...group].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))[0].id,key=`series:${s.cadence}:${anchor}`;
+    const legacy=`${payeeOf(group[0])}~${s.cadence}`;
+    if(!hidden.includes(key)&&!hidden.includes(legacy))out.push({key,...s});
   }
   return out.sort((a,b)=>a.next.localeCompare(b.next)||a.name.localeCompare(b.name));
 }

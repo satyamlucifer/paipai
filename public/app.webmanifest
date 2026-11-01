@@ -1,7 +1,7 @@
 {
   "name": "PaiPai",
   "short_name": "PaiPai",
-  "description": "Every rupee accounted for: spending, budgets, splits and net worth.",
+  "description": "Every rupee accounted for: spending, budgets, splits and tracked assets.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

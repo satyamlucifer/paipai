@@ -15,7 +15,7 @@ const netflix=[pay('n1','2026-08-05','649.00'),pay('n2','2026-09-05','649.00'),p
 
 describe('repeating payments',()=>{
   it('finds a monthly subscription and when it is due next',()=>{
-    expect(recurringPayments(netflix,'2026-10-30')).toEqual([{key:'netflix~monthly',name:'Netflix',category:'Entertainment',cadence:'monthly',
+    expect(recurringPayments(netflix,'2026-10-30')).toEqual([{key:'series:monthly:n1',name:'Netflix',category:'Entertainment',cadence:'monthly',
       amount:64900,perMonth:64900,count:3,last:'2026-10-05',next:'2026-11-05',status:'later',ids:['n1','n2','n3']}]);
     const nov=recurringPayments(netflix,'2026-11-02');
     expect(nov[0].status).toBe('due');
@@ -64,7 +64,7 @@ describe('repeating payments',()=>{
   it('groups by payee ID before the description and counts a same-day pair once',()=>{
     const ts=[pay('n1','2026-08-05','649.00',{description:'NETFLIX.COM'},{payeeId:'netflix@ybl'}),pay('n2','2026-09-05','649.00',{},{payeeId:'netflix@ybl'}),
       pay('n3','2026-10-05','649.00',{},{payeeId:'netflix@ybl'}),pay('n4','2026-10-05','649.00',{},{payeeId:'netflix@ybl'})];
-    expect(recurringPayments(ts,'2026-10-30').map(x=>[x.key,x.name,x.count,x.ids.length])).toEqual([['netflix@ybl~monthly','Netflix',3,4]]);
+    expect(recurringPayments(ts,'2026-10-30').map(x=>[x.key,x.name,x.count,x.ids.length])).toEqual([['series:monthly:n1','Netflix',3,4]]);
   });
   it('leaves out series you marked as not repeating',()=>{
     expect(recurringPayments(netflix,'2026-10-30',['netflix~monthly'])).toEqual([]);

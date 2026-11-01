@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { applyLocalChange, emptySnapshot, validateSnapshot, type Snapshot } from './mobile-store';
+import { canonicalPayload, prepareReporting } from './reporting';
+import { getRate } from './fx-client';
 import { fingerprint, type RawSms } from '../capture/sms';
 
 declare global {
@@ -26,7 +28,22 @@ export const deviceStore={
 };
 export async function readData():Promise<Snapshot> {return deviceStore.read();}
 /** Reads, validates, changes and writes in one synchronous step, so two changes cannot interleave. */
-export async function changeData(payload:unknown):Promise<Snapshot> {const next=applyLocalChange(deviceStore.read(),payload);deviceStore.write(next);return next;}
+let changes:Promise<unknown>=Promise.resolve();
+/** Rates are fetched before the atomic write. If sync changed the ledger meanwhile, recalculate against its latest copy. */
+export function changeData(payload:unknown):Promise<Snapshot> {
+  const run=changes.then(async()=>{
+    for(let attempt=0;attempt<5;attempt++){
+      const before=deviceStore.read(),r=payload as {action?:string};
+      const next=r.action==='ensure-reporting'?structuredClone(before):applyLocalChange(before,canonicalPayload(payload,before));
+      const code=next.preferences?.baseCurrency||'INR';
+      if(code!=='INR')next.preferences=await prepareReporting(next,code,getRate);
+      if(JSON.stringify(deviceStore.read())!==JSON.stringify(before))continue;
+      deviceStore.write(next);return next;
+    }
+    throw new Error('Your data changed while rates loaded. Please try saving again.');
+  });
+  changes=run.catch(()=>{});return run;
+}
 /** Phone app only: opens Android's file picker. Resolves with the file's text, or null when nothing was chosen. */
 export function chooseBackupFile():Promise<string|null> {
   return new Promise((resolve,reject)=>{

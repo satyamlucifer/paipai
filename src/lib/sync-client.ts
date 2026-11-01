@@ -6,7 +6,7 @@ export interface SyncResponse {cursor:number;more:boolean;changes:SyncRecord[];r
 /** Where a device keeps its data and how it reaches the server. Reads and writes are synchronous (the phone bridge
  *  is), so each step below reads, merges and saves without another change slipping in between. */
 export interface SyncIO {
-  send(body:{cursor:number;changes:SyncRecord[]}):Promise<SyncResponse>;
+  send(body:{protocol?:2;cursor:number;changes:SyncRecord[]}):Promise<SyncResponse>;
   read():Snapshot;write(s:Snapshot):void;
   readState():SyncState;writeState(s:SyncState):void;
 }
@@ -25,7 +25,7 @@ export async function syncOnce(io:SyncIO,now:()=>number=Date.now):Promise<{pulle
     if(round>=MAX_ROUNDS)throw new Error('Sync did not finish. Try again.');
     const state=io.readState(),pending=caughtUp?pendingChanges(io.read(),state,now()).filter(c=>!held.has(keyOf(c))).slice(0,BATCH):[];
     if(caughtUp&&!pending.length)return {pulled,pushed};
-    const r=await io.send({cursor:state.cursor,changes:pending});
+    const r=await io.send({protocol:2,cursor:state.cursor,changes:pending});
     // A server older than this app drops fields it doesn't know yet, so its copy of what was just sent comes back smaller.
     // Keep this device's copy and offer it again on a later sync, instead of letting the smaller copy overwrite it.
     const sent=new Map(pending.map(c=>[keyOf(c),c]));

@@ -442,3 +442,19 @@ a.side-brand{color:inherit;text-decoration:none}
 .cas-password{display:grid;gap:10px;padding:14px}.note.ok svg{vertical-align:-3px}
 .cas-progress{display:flex;align-items:center;gap:12px;padding:14px 16px}.cas-progress svg{color:var(--brand);flex:none}
 .cas-empty{display:grid;gap:12px;padding:16px}.cas-empty p{margin:0;font-size:14px;color:var(--muted)}.cas-empty .btn{justify-self:start}
+
+/* Currency and first-run setup */
+.currency-select select{width:100%;min-height:48px;white-space:normal}
+.fx-preview{background:var(--brand-soft,#e4f2eb);border-radius:16px;padding:14px 16px;margin:8px 0 12px}
+.fx-preview p{margin:0 0 8px;line-height:1.5;overflow-wrap:anywhere}
+.fx-preview small{color:var(--muted);font-size:12px}
+.manual-rate{margin-top:12px}.manual-rate .field{margin-bottom:8px}
+.converter-result{padding:24px 16px;border-radius:18px;background:var(--brand-soft,#e4f2eb);display:grid;gap:8px;margin:18px 0;overflow-wrap:anywhere}
+.converter-result strong{font-size:32px;letter-spacing:-1px}.converter-result small{color:var(--muted)}
+.currency-confirm{padding:16px;border:1px solid var(--line,#dce3de);border-radius:16px;margin-top:18px;overflow-wrap:anywhere}
+.setup-progress{display:flex;gap:6px;margin:4px 0 18px}.setup-progress span{height:5px;flex:1;border-radius:8px;background:var(--line,#dce3de)}.setup-progress span.on{background:var(--brand,#087b59)}
+.onboarding-footer{display:flex;justify-content:space-between;gap:12px}.onboarding-footer .btn{min-height:48px}
+.setup-fact{display:flex;align-items:flex-start;gap:12px;margin:16px 0}.setup-fact>svg{flex:none;color:var(--brand,#087b59);margin-top:3px}.setup-fact p{margin:0;line-height:1.55}
+.setup-habits{display:grid;gap:12px;margin:20px 0}.setup-habits label{display:flex;gap:14px;align-items:center;padding:16px;border:1px solid var(--line,#dce3de);border-radius:16px}.setup-habits input{width:22px;height:22px;accent-color:var(--brand,#087b59)}.setup-habits span{display:grid;gap:4px}.setup-habits small{color:var(--muted)}
+.tx-amt>small{display:block;font-size:11px;color:var(--muted);font-weight:500;margin-top:4px;white-space:normal}
+.amount-currency-row{display:flex;align-items:center;gap:12px;margin-top:8px}.amount-currency-row .amount-entry{flex:1;min-width:0;margin:0}.amount-currency-row .amount-entry input{min-width:0;width:100%}.currency-select.compact{width:106px;flex:none;margin:0}.currency-select.compact select{min-height:42px;border-radius:999px;background:var(--brand-soft,#e4f2eb);font-weight:700;padding-left:14px}

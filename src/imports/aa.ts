@@ -10,7 +10,7 @@ const transaction=z.object({txnId:z.string().min(1),type:z.enum(['DEBIT','CREDIT
   narration:z.string().optional(),reference:z.string().optional(),transactionTimestamp:z.string().optional(),valueDate:z.string().optional()});
 const account=z.object({type:z.string(),maskedAccNumber:z.string().default(''),linkedAccRef:z.string().default(''),
   transactions:z.object({transaction:z.array(z.unknown()).default([])}).optional()});
-const session=z.object({fips:z.array(z.object({accounts:z.array(z.object({data:z.object({account:z.unknown()}).optional()}))}))});
+const session=z.object({fips:z.array(z.object({fipID:z.string().optional(),accounts:z.array(z.object({data:z.object({account:z.unknown()}).optional()}))}))});
 
 const istDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'});
 function dayOf(t:z.infer<typeof transaction>){
@@ -31,11 +31,12 @@ export function aaRows(payload:unknown,nameFor:(masked:string)=>string=()=>''):S
     const a=account.safeParse(linked.data?.account);
     if(!a.success||a.data.type.toLowerCase()!=='deposit')continue;
     const {maskedAccNumber:masked,linkedAccRef}=a.data,name=nameFor(masked).trim()||defaultName(masked);
+    if(!linkedAccRef)throw new Error('Missing stable bank account identity. Reconnect the account before importing.');
     (a.data.transactions?.transaction||[]).forEach((raw,i)=>{
       const id=(raw as {txnId?:unknown})?.txnId;
       try{
         const t=transaction.parse(raw);
-        rows.push(statementRowSchema.parse({key:textFingerprint(`aa:${linkedAccRef||masked}:${t.txnId}`),line:i+1,date:dayOf(t),
+        rows.push(statementRowSchema.parse({key:textFingerprint(`aa:${fip.fipID||''}:${linkedAccRef}:${t.txnId}`),line:i+1,date:dayOf(t),
           description:(t.narration||'').trim().slice(0,240)||'Bank transaction',amount:parseMoney(String(t.amount)),direction:t.type==='DEBIT'?'debit':'credit',
           account:name,reference:(t.reference||'').trim().toUpperCase().slice(0,120)}));
       }catch{throw new Error(`Could not read bank transaction ${typeof id==='string'?id:i+1} from ${name}.`);}

@@ -36,7 +36,7 @@ test('desktop: a fund and an FD add up to net worth, and stay after a reload',as
   expect(asked).toContain('?codes=122639');
   // The overview shows the same net worth and opens Portfolio.
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Overview',exact:true}).click();
-  const card=page.getByRole('button',{name:/Net worth/});
+  const card=page.getByRole('button',{name:/Tracked assets/});
   await expect(card).toContainText('₹2,10,963.12');
   await page.screenshot({path:'test-results/desktop-overview-networth.png'});
   await card.click();

@@ -10,8 +10,8 @@ export default function Privacy(){
     <Header/>
     <main className="wrap doc">
       <h1>Privacy policy</h1>
-      <p className="updated">Last updated 30 October 2026</p>
-      <p>PaiPai is a money manager (spending, budgets and net worth) for Android and the web, made by an independent developer in India. This policy explains what PaiPai collects, why, where it is kept, and how to delete it. Questions: <Mail/>.</p>
+      <p className="updated">Last updated 1 November 2026</p>
+      <p>PaiPai is a money manager (spending, budgets and tracked assets) for Android and the web, made by an independent developer in India. This policy explains what PaiPai collects, why, where it is kept, and how to delete it. Exchange-rate lookups send only the currency pair and date to our server and reference-rate providers. Original currency details, saved rates and setup preferences are stored with your entries and sync when you sign in. Questions: <Mail/>.</p>
 
       <div className="short"><h2>The short version</h2><ul>
         <li>Your entries are yours. When you sign in, they sync to your PaiPai account so you can use them on your phone and on the web.</li>
